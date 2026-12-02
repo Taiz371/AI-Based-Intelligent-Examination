@@ -724,13 +724,6 @@ To contribute:
 
 ---
 
-## 20. License
-
-A separate open-source license was not identified in the supplied project files.
-
-Add an appropriate LICENSE file before distributing the project under an open-source license.
-
----
 
 ## Project Summary
 
