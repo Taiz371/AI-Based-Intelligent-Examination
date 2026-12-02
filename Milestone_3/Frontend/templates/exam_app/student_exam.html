@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf" content="{{ csrf_token }}">
+    <title>{{ test.title }} - ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { user-select: none; }
+        textarea, input { user-select: text; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+<!-- Header -->
+<header class="bg-white/90 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center space-x-2">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white">🎓</div>
+                <span class="font-bold text-lg">Exam<span class="text-indigo-600">AI</span></span>
+            </div>
+            <div class="border-l border-slate-200 pl-4">
+                <p class="text-sm font-bold leading-tight">{{ test.title }}</p>
+                <p id="saveStatus" class="text-xs text-emerald-600">✓ All changes saved</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <div class="px-4 py-2 rounded-full bg-slate-100 text-sm font-bold tabular-nums">⏱ <span id="timer">--:--</span></div>
+            <button id="submitBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">➤ Submit</button>
+        </div>
+    </div>
+</header>
+
+<div class="max-w-6xl mx-auto px-6 py-6 grid lg:grid-cols-[260px_1fr] gap-6">
+    <!-- Left rail -->
+    <aside class="space-y-4">
+        {% if test.proctoring_enabled %}
+        <section class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <button id="camToggle" type="button" class="w-full flex items-center justify-between px-4 py-2.5 text-sm font-semibold">
+                <span class="flex items-center space-x-2"><span id="monDot" class="w-2 h-2 rounded-full bg-slate-300"></span><span id="monLabel">Monitoring</span></span>
+                <span class="text-slate-400">⌃</span>
+            </button>
+            <div id="camBody">
+                <video id="cam" autoplay playsinline muted class="w-full aspect-[4/3] object-cover bg-slate-900" style="transform:scaleX(-1)"></video>
+                <p class="text-[11px] text-slate-500 px-4 py-2">Analysed on your device only — no video is uploaded.</p>
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+            <div class="flex items-center justify-between mb-2">
+                <p class="text-sm font-bold">Questions</p>
+                <p class="text-xs text-slate-500"><span id="answeredCount">0</span>/<span id="totalCount">0</span> answered</p>
+            </div>
+            <div class="h-1.5 rounded-full bg-slate-100 mb-4"><div id="progress" class="h-1.5 rounded-full bg-indigo-500" style="width:0%"></div></div>
+            <div id="palette" class="grid grid-cols-5 gap-2"></div>
+            <div class="flex items-center space-x-4 text-[11px] text-slate-500 mt-4">
+                <span class="flex items-center space-x-1"><span class="w-3 h-3 rounded bg-indigo-600"></span><span>Answered</span></span>
+                <span class="flex items-center space-x-1"><span class="w-3 h-3 rounded border-2 border-amber-400"></span><span>Flagged</span></span>
+                <span class="flex items-center space-x-1"><span class="w-3 h-3 rounded border border-slate-300"></span><span>Not yet</span></span>
+            </div>
+        </section>
+    </aside>
+
+    <!-- Question -->
+    <main>
+        <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-7">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center space-x-2 text-sm">
+                    <span class="font-bold text-slate-600">Question <span id="qNum">1</span> <span class="font-normal">of <span id="qTotal">1</span></span></span>
+                    <span id="qType" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700"></span>
+                    <span id="qMarks" class="text-xs text-slate-500"></span>
+                </div>
+                <button id="flagBtn" type="button" class="text-sm text-slate-500 hover:text-amber-600">⚑ Flag for review</button>
+            </div>
+            <h2 id="qPrompt" class="text-xl font-medium text-slate-900 mb-6 whitespace-pre-line"></h2>
+            <div id="qBody"></div>
+        </section>
+        <div class="flex items-center justify-between mt-4">
+            <button id="prevBtn" type="button" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold">← Previous</button>
+            <p class="text-xs text-slate-400 hidden md:block">Tip: use ← → keys to move between questions</p>
+            <button id="nextBtn" type="button" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Next →</button>
+        </div>
+    </main>
+</div>
+
+<!-- Begin overlay (fullscreen needs a user click) -->
+<div id="beginOverlay" class="fixed inset-0 z-50 bg-slate-100/70 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-indigo-600 to-fuchsia-500 flex items-center justify-center text-white text-2xl mb-4">⛶</div>
+        <h2 class="text-2xl font-extrabold mb-1">Ready when you are</h2>
+        <p class="text-sm text-slate-500 mb-4">The test runs in fullscreen{% if test.proctoring_enabled %} with your webcam on{% endif %}.</p>
+        <p id="beginTimer" class="text-4xl font-extrabold tabular-nums">--:--</p>
+        <p class="text-xs text-slate-500 mb-5">time remaining — the timer is running</p>
+        <p id="beginErr" class="text-sm text-rose-600 mb-3"></p>
+        <button id="beginBtn" type="button" disabled class="w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold disabled:opacity-50">Connecting…</button>
+    </div>
+</div>
+
+<!-- Proctoring warning -->
+<div id="warnModal" class="hidden fixed inset-0 z-[60] bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden">
+        <div class="p-6">
+            <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl mb-3">⚠</div>
+            <h3 class="text-xl font-bold mb-1">Proctoring warning</h3>
+            <p id="warnMsg" class="text-sm text-slate-600 mb-2"></p>
+            <p class="text-sm text-slate-600">Please stay alone and in view of your camera, keep phones and other devices out of sight, keep looking at the screen and don't leave this tab. Further events are recorded for your teacher to review.</p>
+            <p id="warnCount" class="text-xs text-amber-700 mt-3"></p>
+        </div>
+        <div class="bg-slate-50 px-6 py-3 flex justify-end"><button id="warnOk" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">I understand</button></div>
+    </div>
+</div>
+
+<!-- Submit confirm -->
+<div id="submitModal" class="hidden fixed inset-0 z-[60] bg-slate-900/30 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+        <h3 class="text-xl font-bold mb-2">Submit your test?</h3>
+        <p id="submitMsg" class="text-sm text-slate-600 mb-5"></p>
+        <div class="flex justify-end space-x-2">
+            <button id="submitCancel" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold">Keep working</button>
+            <button id="submitConfirm" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Submit now</button>
+        </div>
+    </div>
+</div>
+
+<!-- Locked (another session / error) -->
+<div id="lockOverlay" class="hidden fixed inset-0 z-[70] bg-slate-100 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 text-center">
+        <div class="w-12 h-12 mx-auto rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-xl mb-3">🔒</div>
+        <h3 id="lockTitle" class="text-xl font-bold mb-2"></h3>
+        <p id="lockMsg" class="text-sm text-slate-600 mb-5"></p>
+        <a id="lockLink" href="{% url 'student_my_tests' %}" class="inline-block px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold">Back to My tests</a>
+    </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[55] px-4 py-2 rounded-full bg-slate-900 text-white text-sm shadow-lg"></div>
+
+{{ exam_data|json_script:"exam-data" }}
+{% if test.proctoring_enabled %}{% include 'exam_app/proctor_engine.html' %}{% endif %}
+
+<script>
+(function () {
+    var D = JSON.parse(document.getElementById('exam-data').textContent);
+    var CSRF = document.querySelector('meta[name=csrf]').content;
+    var Q = D.questions, N = Q.length;
+    var $ = function (id) { return document.getElementById(id); };
+    var st = { token: null, answers: {}, flagged: {}, idx: 0, deadline: null, active: false, locked: false,
+               submitting: false, leaves: 0, saveTimer: null, syncing: false };
+    var stream = null, monitor = null;
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
+    // ---------------- server calls ----------------
+    async function api(url, body) {
+        try {
+            var r = await fetch(url, { method: 'POST', credentials: 'same-origin', keepalive: true,
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF }, body: JSON.stringify(body) });
+            var j = {}; try { j = await r.json(); } catch (e) {}
+            return { status: r.status, data: j };
+        } catch (e) { return { status: 0, data: {} }; }
+    }
+    function progressBody() {
+        return { token: st.token, answers: st.answers, flagged: Object.keys(st.flagged).filter(function (k) { return st.flagged[k]; }) };
+    }
+    function handleTerminal(r) {          // returns true if the response ended this session
+        if (r.status === 409) { lock('Exam open elsewhere', r.data.message || 'This exam is open in another window or device.'); return true; }
+        if (r.status === 410 || (r.data && r.data.status === 'submitted')) { finish(r.data.redirect); return true; }
+        return false;
+    }
+    async function sync() {
+        if (st.locked || st.submitting || !st.token || st.syncing) return;
+        st.syncing = true; setSave('Saving…', 'text-slate-500');
+        var r = await api(D.urls.sync, progressBody());
+        st.syncing = false;
+        if (handleTerminal(r)) return;
+        if (r.status === 200) {
+            setSave('✓ All changes saved', 'text-emerald-600');
+            if (typeof r.data.remaining === 'number') st.deadline = Date.now() + r.data.remaining * 1000;   // re-sync clock
+        } else setSave('Offline — retrying…', 'text-amber-600');
+    }
+    function setSave(t, cls) { var el = $('saveStatus'); el.textContent = t; el.className = 'text-xs ' + cls; }
+    function queueSave() { setSave('Saving…', 'text-slate-500'); clearTimeout(st.saveTimer); st.saveTimer = setTimeout(sync, 800); }
+
+    function logEvent(type, detail, leave) {
+        if (!st.token || st.locked) return;
+        var d = Object.assign({ leave: !!leave }, detail || {});
+        api(D.urls.event, { token: st.token, events: [{ type: type, detail: d }] }).then(function (r) {
+            if (handleTerminal(r)) return;
+            if (r.data && typeof r.data.leaves === 'number') st.leaves = r.data.leaves;
+        });
+    }
+
+    // ---------------- session start ----------------
+    async function init() {
+        var r = await api(D.urls.session, { token: sessionStorage.getItem(D.tokenKey) || '' });
+        if (handleTerminal(r)) return;
+        if (r.status !== 200) { lock('Could not start', 'We could not reach the server. Check your connection and reload.'); return; }
+        st.token = r.data.token; sessionStorage.setItem(D.tokenKey, st.token);
+        st.deadline = Date.now() + r.data.remaining * 1000;
+        st.answers = r.data.answers || {};
+        (r.data.flagged || []).forEach(function (id) { st.flagged[id] = true; });
+        render(); tick(); setInterval(tick, 250); setInterval(sync, 5000);   // 5s autosave + heartbeat
+        $('beginBtn').disabled = false; $('beginBtn').textContent = '▶ Begin exam';
+    }
+
+    // ---------------- timer ----------------
+    function fmt(s) {
+        s = Math.max(0, s); var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+        var p = function (n) { return (n < 10 ? '0' : '') + n; };
+        return (h ? h + ':' : '') + p(m) + ':' + p(x);
+    }
+    function tick() {
+        if (st.deadline == null) return;
+        var left = Math.ceil((st.deadline - Date.now()) / 1000);
+        $('timer').textContent = fmt(left); $('beginTimer').textContent = fmt(left);
+        $('timer').parentNode.className = 'px-4 py-2 rounded-full text-sm font-bold tabular-nums ' + (left <= 300 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100');
+        if (left <= 0 && !st.submitting && !st.locked) doSubmit();
+    }
+
+    // ---------------- rendering ----------------
+    var TYPE = { MULTIPLE_CHOICE: 'Multiple choice', MULTI_SELECT: 'Select all that apply', SHORT_ANSWER: 'Short answer', LONG_ANSWER: 'Long answer' };
+    function answered(q) { var a = st.answers[q.id]; return Array.isArray(a) ? a.length > 0 : (a != null && String(a).trim() !== ''); }
+    function words(t) { t = (t || '').trim(); return t ? t.split(/\s+/).length : 0; }
+
+    function render() { renderQuestion(); renderPalette(); }
+    function renderQuestion() {
+        var q = Q[st.idx], a = st.answers[q.id], html = '';
+        $('qNum').textContent = st.idx + 1; $('qTotal').textContent = N;
+        $('qType').textContent = TYPE[q.type] || q.type;
+        $('qMarks').textContent = q.marks + (q.marks === 1 ? ' mark' : ' marks');
+        $('qPrompt').textContent = q.prompt;
+        $('flagBtn').textContent = st.flagged[q.id] ? '⚑ Flagged' : '⚑ Flag for review';
+        $('flagBtn').className = 'text-sm ' + (st.flagged[q.id] ? 'text-amber-600 font-semibold' : 'text-slate-500 hover:text-amber-600');
+        if (q.type === 'MULTIPLE_CHOICE' || q.type === 'MULTI_SELECT') {
+            var multi = q.type === 'MULTI_SELECT', sel = multi ? (Array.isArray(a) ? a : []) : [a];
+            q.options.forEach(function (o, i) {
+                var on = sel.indexOf(o.id) > -1;
+                html += '<label class="flex items-center space-x-3 px-4 py-3 mb-2 rounded-xl border cursor-pointer ' +
+                    (on ? 'border-indigo-500 bg-indigo-50' : 'border-slate-200 hover:bg-slate-50') + '">' +
+                    '<input type="' + (multi ? 'checkbox' : 'radio') + '" name="opt" value="' + esc(o.id) + '"' + (on ? ' checked' : '') + '>' +
+                    '<span class="text-xs font-bold text-slate-400 w-4">' + String.fromCharCode(65 + i) + '</span>' +
+                    '<span class="text-sm">' + esc(o.text) + '</span></label>';
+            });
+        } else {
+            var long = q.type === 'LONG_ANSWER';
+            html = '<textarea id="txt" rows="' + (long ? 10 : 4) + '" class="w-full rounded-xl border border-slate-200 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-300" ' +
+                'placeholder="Write your answer…">' + esc(a || '') + '</textarea>' +
+                '<div class="flex justify-between text-xs text-slate-400 mt-1"><span>' + (long ? 'Long answer' : 'Short answer') + '</span><span id="wc">' + words(a) + ' words</span></div>';
+        }
+        $('qBody').innerHTML = html;
+        $('prevBtn').disabled = st.idx === 0; $('prevBtn').className = 'px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold' + (st.idx === 0 ? ' opacity-40' : '');
+        $('nextBtn').disabled = st.idx === N - 1; $('nextBtn').className = 'px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold' + (st.idx === N - 1 ? ' opacity-40' : '');
+    }
+    function renderPalette() {
+        var done = 0, html = '';
+        Q.forEach(function (q, i) {
+            var ans = answered(q); if (ans) done++;
+            var cls = ans ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200';
+            if (st.flagged[q.id]) cls = (ans ? 'bg-indigo-600 text-white ' : 'bg-white text-slate-600 ') + 'border-amber-400 border-2';
+            if (i === st.idx) cls += ' ring-2 ring-indigo-300';
+            html += '<button type="button" data-go="' + i + '" class="h-10 rounded-lg border text-sm font-semibold ' + cls + '">' + (i + 1) + '</button>';
+        });
+        $('palette').innerHTML = html;
+        $('answeredCount').textContent = done; $('totalCount').textContent = N;
+        $('progress').style.width = (N ? Math.round(done / N * 100) : 0) + '%';
+    }
+    function go(i) { if (i >= 0 && i < N) { st.idx = i; render(); } }
+
+    $('qBody').addEventListener('change', function (e) {
+        if (e.target.name !== 'opt') return;
+        var q = Q[st.idx];
+        if (q.type === 'MULTI_SELECT') {
+            st.answers[q.id] = Array.prototype.slice.call($('qBody').querySelectorAll('input:checked')).map(function (x) { return x.value; });
+        } else st.answers[q.id] = e.target.value;
+        render(); queueSave();
+    });
+    $('qBody').addEventListener('input', function (e) {
+        if (e.target.id !== 'txt') return;
+        st.answers[Q[st.idx].id] = e.target.value; $('wc').textContent = words(e.target.value) + ' words';
+        renderPalette(); queueSave();
+    });
+    $('palette').addEventListener('click', function (e) { var b = e.target.closest('[data-go]'); if (b) go(parseInt(b.getAttribute('data-go'), 10)); });
+    $('prevBtn').onclick = function () { go(st.idx - 1); };
+    $('nextBtn').onclick = function () { go(st.idx + 1); };
+    $('flagBtn').onclick = function () { var id = Q[st.idx].id; st.flagged[id] = !st.flagged[id]; render(); queueSave(); };
+    document.addEventListener('keydown', function (e) {
+        var t = e.target.tagName; if (t === 'TEXTAREA' || t === 'INPUT' && e.target.type === 'text') return;
+        if (e.key === 'ArrowLeft') go(st.idx - 1); else if (e.key === 'ArrowRight') go(st.idx + 1);
+    });
+
+    // ---------------- warnings / toast / lock ----------------
+    var warnQueue = [];
+    function warn(msg) {
+        warnQueue.push(msg); if ($('warnModal').classList.contains('hidden')) nextWarn();
+    }
+    function nextWarn() {
+        if (!warnQueue.length) { $('warnModal').classList.add('hidden'); return; }
+        $('warnMsg').textContent = warnQueue.shift();
+        $('warnCount').textContent = 'Times you have left the exam: ' + st.leaves + ' of ' + D.maxLeaves + ' allowed' + (st.leaves > D.maxLeaves ? ' — your session is now flagged for review.' : '.');
+        $('warnModal').classList.remove('hidden');
+    }
+    $('warnOk').onclick = function () {
+        if (D.proctoring && st.active && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(function () {});
+        }
+        nextWarn();
+    };
+    var toastT;
+    function toast(msg) { var t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.add('hidden'); }, 3000); }
+    function lock(title, msg) {
+        st.locked = true; stopMonitoring();
+        $('lockTitle').textContent = title; $('lockMsg').textContent = msg;
+        $('lockOverlay').classList.remove('hidden'); $('beginOverlay').classList.add('hidden'); $('warnModal').classList.add('hidden');
+    }
+
+    // ---------------- AI monitoring (MediaPipe via TF.js, in-browser) ----------------
+    var MON = {
+        ok: ['bg-emerald-500', 'Monitoring'], away: ['bg-amber-500', 'Looking away'],
+        no_face: ['bg-rose-500', 'Face not visible'], multiple: ['bg-rose-500', 'Multiple people'],
+        phone: ['bg-rose-500', 'Mobile phone detected'], gadget: ['bg-amber-500', 'Electronic device detected'],
+        unavailable: ['bg-slate-400', 'Monitoring unavailable']
+    };
+    function setMonitor(state, frame) {
+        var m = MON[state] || MON.ok, label = m[1];
+        if (state === 'multiple' && frame && frame.faces > 1) label = 'Multiple people (' + frame.faces + ')';
+        if ((state === 'phone' || state === 'gadget') && frame && frame.gadgets && frame.gadgets.length) {
+            label = frame.gadgets.map(function (g) { return g.label; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') + ' detected';
+        }
+        $('monDot').className = 'w-2 h-2 rounded-full ' + m[0] + (state === 'phone' || state === 'multiple' ? ' animate-pulse' : '');
+        $('monLabel').textContent = label;
+    }
+    function stopMonitoring() {
+        if (monitor) monitor.stop();
+        if (window.ProctorEngine) ProctorEngine.stopCamera(stream);
+        stream = null;
+    }
+    async function startMonitoring() {
+        stream = await ProctorEngine.startCamera($('cam'));
+        var models = await ProctorEngine.load();
+        if (!models.detector && !models.mesh) {          // models could not load (offline?) - exam continues, teacher is told
+            logEvent('MONITORING_UNAVAILABLE', { reason: 'models_failed' }); setMonitor('unavailable'); return;
+        }
+        monitor = new ProctorEngine.Monitor({
+            video: $('cam'),
+            onEvent: function (type, detail) {
+                logEvent(type, detail, false);
+                if (type === 'NO_FACE') warn('We can\'t see your face. Make sure you are in front of the camera.');
+                else if (type === 'MULTIPLE_FACES') warn((detail && detail.count > 1 ? detail.count + ' people were' : 'More than one person was') + ' detected in the camera view. You must take this test alone.');
+                else if (type === 'PHONE_DETECTED') warn('A mobile phone was detected in the camera view. Phones and other devices are not allowed during the test.');
+                else if (type === 'GADGET_DETECTED') warn('An electronic device (' + ((detail && detail.items || []).join(', ') || 'gadget') + ') was detected. Please remove it from view.');
+                else if (type === 'LOOKING_AWAY') toast('Please keep looking at the screen.');
+            },
+            onState: setMonitor
+        });
+        monitor.start();
+    }
+    $('camToggle') && ($('camToggle').onclick = function () { $('camBody').classList.toggle('hidden'); });
+
+    // ---------------- browser behavioural signals ----------------
+    var episode = false, leftAt = null, blurTimer = null;
+    function inFs() { return !document.documentElement.requestFullscreen || !!document.fullscreenElement; }
+    function maybeEnd() { if (episode && document.hasFocus() && !document.hidden && inFs()) episode = false; }
+    function leave(type, msg, trackAway) {
+        var first = !episode; episode = true;
+        if (trackAway && leftAt == null) leftAt = Date.now();
+        if (first) st.leaves++;                                       // one "leave" per away episode
+        logEvent(type, {}, first); warn(msg);
+    }
+    function returned() {
+        if (leftAt != null) { logEvent('WINDOW_FOCUS', { away_seconds: Math.round((Date.now() - leftAt) / 1000) }, false); leftAt = null; }
+        maybeEnd();
+    }
+    function attachBrowserSignals() {
+        document.addEventListener('visibilitychange', function () {
+            if (!st.active || st.locked || st.submitting) return;
+            if (document.hidden) { clearTimeout(blurTimer); leave('TAB_HIDDEN', 'You switched away from the exam tab.', true); }
+            else returned();
+        });
+        window.addEventListener('blur', function () {
+            if (!st.active || st.locked || st.submitting) return;
+            clearTimeout(blurTimer);
+            blurTimer = setTimeout(function () { if (!document.hidden) leave('WINDOW_BLUR', 'The exam window lost focus.', true); }, 300);
+        });
+        window.addEventListener('focus', function () { if (st.active && !st.submitting) { clearTimeout(blurTimer); returned(); } });
+        document.addEventListener('fullscreenchange', function () {
+            if (!st.active || st.locked || st.submitting) return;
+            if (!document.fullscreenElement) leave('FULLSCREEN_EXIT', 'You exited fullscreen. Please return to fullscreen to continue.', false);
+            else maybeEnd();
+        });
+    }
+
+    // ---------------- begin / submit ----------------
+    $('beginBtn').onclick = async function () {
+        var btn = $('beginBtn'); $('beginErr').textContent = ''; btn.disabled = true;
+        try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (e) {}
+        if (D.proctoring) {
+            btn.textContent = 'Starting camera…';
+            try { await startMonitoring(); }
+            catch (e) {
+                $('beginErr').textContent = 'Camera access is required for this test. Allow it in your browser and try again.';
+                btn.disabled = false; btn.textContent = '▶ Begin exam';
+                if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+                return;
+            }
+            attachBrowserSignals();
+        }
+        st.active = true; $('beginOverlay').classList.add('hidden');
+    };
+    $('submitBtn').onclick = function () {
+        var done = Q.filter(answered).length, fl = Object.keys(st.flagged).filter(function (k) { return st.flagged[k]; }).length;
+        $('submitMsg').textContent = 'You have answered ' + done + ' of ' + N + ' questions' + (fl ? ' and flagged ' + fl + ' for review' : '') +
+            '. You cannot change your answers after submitting.';
+        $('submitModal').classList.remove('hidden');
+    };
+    $('submitCancel').onclick = function () { $('submitModal').classList.add('hidden'); };
+    $('submitConfirm').onclick = function () { $('submitModal').classList.add('hidden'); doSubmit(); };
+
+    async function doSubmit() {
+        if (st.submitting || st.locked) return;
+        st.submitting = true; setSave('Submitting…', 'text-slate-500');
+        var r = await api(D.urls.submit, progressBody());
+        if (r.status === 409) { st.submitting = false; handleTerminal(r); return; }
+        if (r.status === 200 || r.status === 410) finish(r.data.redirect);
+        else { st.submitting = false; setSave('Could not submit — retrying…', 'text-rose-600'); setTimeout(doSubmit, 3000); }
+    }
+    function finish(url) {
+        st.locked = true; st.submitting = true; stopMonitoring();
+        try { sessionStorage.removeItem(D.tokenKey); } catch (e) {}
+        if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+        location.href = url || D.urls.list;
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>

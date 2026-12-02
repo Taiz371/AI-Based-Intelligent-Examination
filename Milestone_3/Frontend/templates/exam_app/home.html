@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExamAI - AI-Powered Examination Platform</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { background-color: #fcfcfd; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; color: #111827; }
+        .badge { background: #f3e8ff; color: #7c3aed; padding: 6px 16px; border-radius: 20px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.8px; margin-bottom: 24px; text-transform: uppercase; }
+        h1 { font-size: 3.2rem; font-weight: 800; text-align: center; max-width: 800px; line-height: 1.15; margin-bottom: 16px; letter-spacing: -0.5px; }
+        h1 span { color: #7c3aed; }
+        .subtitle { font-size: 1.1rem; color: #6b7280; text-align: center; max-width: 620px; margin-bottom: 50px; line-height: 1.6; }
+        .cards-container { display: flex; gap: 24px; max-width: 1100px; width: 100%; justify-content: center; flex-wrap: wrap; }
+        .card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 20px; padding: 36px 28px; flex: 1; min-width: 300px; max-width: 340px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.03), 0 2px 4px -1px rgba(0, 0, 0, 0.02); transition: transform 0.2s, box-shadow 0.2s; }
+        .card:hover { transform: translateY(-4px); box-shadow: 0 12px 20px -3px rgba(0, 0, 0, 0.08); }
+        .icon-box { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 20px; }
+        .student-icon { background-color: #f3e8ff; color: #7c3aed; }
+        .teacher-icon { background-color: #e0f2fe; color: #0284c7; }
+        .admin-icon { background-color: #ffedd5; color: #ea580c; }
+        .role-tag { font-size: 0.75rem; font-weight: 700; color: #9ca3af; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 8px; }
+        .card h3 { font-size: 1.35rem; font-weight: 700; color: #111827; margin-bottom: 10px; }
+        .card p { font-size: 0.92rem; color: #6b7280; line-height: 1.5; margin-bottom: 28px; }
+        .actions { display: flex; align-items: center; gap: 16px; font-size: 0.9rem; font-weight: 600; }
+        .actions a { text-decoration: none; transition: color 0.2s; }
+        .sign-in { color: #6366f1; }
+        .sign-in:hover { color: #4338ca; }
+        .create-acc { color: #9ca3af; }
+        .create-acc:hover { color: #374151; }
+    </style>
+</head>
+<body>
+
+    <div class="badge">✦ AI-POWERED EXAMINATION PLATFORM</div>
+    <h1>The <span>intelligent</span> way to run online examinations.</h1>
+    <p class="subtitle">Create AI-assisted tests, monitor exam sessions and understand every student's performance — all in one place.</p>
+
+    <div class="cards-container">
+        <div class="card">
+            <div>
+                <div class="icon-box student-icon">🎓</div>
+                <div class="role-tag">FOR STUDENTS</div>
+                <h3>I'm a student</h3>
+                <p>Take assigned tests, practice with AI-generated question sets and track your growth.</p>
+            </div>
+            <div class="actions">
+                <a href="{% url 'student_register' %}" class="sign-in">Sign in →</a>
+                <a href="{% url 'student_register' %}" class="create-acc">Create account</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <div class="icon-box teacher-icon">📖</div>
+                <div class="role-tag">FOR TEACHERS</div>
+                <h3>I'm a teacher</h3>
+                <p>Create tests, assign them to your class and review AI-assisted results.</p>
+            </div>
+            <div class="actions">
+                <a href="{% url 'teacher_register' %}" class="sign-in">Sign in →</a>
+                <a href="{% url 'teacher_register' %}" class="create-acc">Create account</a>
+            </div>
+        </div>
+
+        <div class="card">
+            <div>
+                <div class="icon-box admin-icon">🛡️</div>
+                <div class="role-tag">FOR ADMINISTRATORS</div>
+                <h3>Admin console</h3>
+                <p>Manage accounts and maintain a trusted examination environment.</p>
+            </div>
+            <div class="actions">
+                <a href="/admin/" class="sign-in">Sign in →</a>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,133 @@
+{% extends 'exam_app/teacher_base.html' %}
+{% block title %}{{ a.student.full_name }} · {{ test.title }}{% endblock %}
+{% block page_title %}Attempt review{% endblock %}
+{% block content %}
+<div>
+    <a href="{% url 'test_results' test.id %}" class="text-sm text-slate-500 hover:text-slate-800">← Back to results</a>
+<!-- Header -->
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 mt-3 mb-6 flex items-center justify-between">
+        <div class="flex items-center space-x-4">
+            <div class="w-14 h-14 rounded-full bg-emerald-600 text-white flex items-center justify-center text-lg font-bold">{{ a.student.initials }}</div>
+            <div>
+                <h1 class="text-2xl font-extrabold">{{ a.student.full_name }}</h1>
+                <p class="text-sm text-slate-500">{{ a.student.email }} · {{ a.student.roll_number }}</p>
+                <div class="flex items-center space-x-2 mt-1 text-xs">
+                    {% if not a.is_completed %}<span class="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">● In progress</span>
+                    {% elif a.is_finalised %}<span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">● Finalised</span>
+                    {% else %}<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">● Ready to review</span>{% endif %}
+                    {% if taken is not None %}<span class="text-slate-500">⏱ {{ taken }} min · submitted {{ a.submitted_at|date:"j M Y, g:i A" }}</span>{% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center space-x-5">
+            <div class="text-right"><p class="text-3xl font-extrabold">{{ pct }}%</p><p class="text-xs text-slate-500">{{ a.score|floatformat:"-1" }}/{{ total_marks|floatformat:"-1" }}</p></div>
+            {% if a.is_completed and not a.is_finalised %}
+            <form method="post" action="{% url 'teacher_finalise' a.id %}">{% csrf_token %}
+                <button class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">✓ Finalise result</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+        <!-- Questions -->
+        <div class="lg:col-span-2 space-y-5">
+            {% for r in q_rows %}
+            <section id="q-{{ r.q.id }}" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center space-x-2 text-xs">
+                        <span class="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center font-bold">{{ r.n }}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">{{ r.q.get_type_display }}</span>
+                        {% if r.status == 'correct' %}<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">✓ Correct</span>
+                        {% elif r.status == 'wrong' %}<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold">✕ Incorrect</span>
+                        {% elif r.status == 'skipped' %}<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">Not answered</span>
+                        {% elif r.graded %}<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">Graded</span>
+                        {% else %}<span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">Needs grading</span>{% endif %}
+                    </div>
+                    <p class="font-bold">{% if r.earned is not None %}{{ r.earned|floatformat:"-1" }}{% else %}–{% endif %}<span class="text-slate-400 font-normal">/{{ r.q.marks|floatformat:"-1" }}</span></p>
+                </div>
+                <p class="font-medium mb-3 whitespace-pre-line">{{ r.q.prompt }}</p>
+
+                {% if r.written %}
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-sm whitespace-pre-line">{% if r.answer %}{{ r.answer }}{% else %}<span class="text-slate-400">No answer given.</span>{% endif %}</div>
+                    {% if r.q.explanation %}<p class="text-xs text-slate-500 mt-2">💡 Reference: {{ r.q.explanation }}</p>{% endif %}
+                    {% if a.is_completed %}
+                    <form method="post" action="{% url 'teacher_grade' a.id %}" class="mt-4 flex items-end space-x-3 border border-dashed border-slate-200 rounded-xl p-3">
+                        {% csrf_token %}<input type="hidden" name="question_id" value="{{ r.q.id }}">
+                        <div><label class="text-xs text-slate-500">Marks</label>
+                            <div class="flex items-center space-x-1"><input name="marks" type="number" step="0.5" min="0" max="{{ r.q.marks }}" value="{{ r.earned|default_if_none:0|floatformat:"-1" }}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-200 text-sm"><span class="text-xs text-slate-400">/{{ r.q.marks|floatformat:"-1" }}</span></div></div>
+                        <div class="flex-1"><label class="text-xs text-slate-500">Feedback to student (optional)</label>
+                            <input name="feedback" value="{{ r.feedback }}" class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-sm"></div>
+                        <button class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold">Save</button>
+                    </form>
+                    {% endif %}
+                {% else %}
+                    <div class="space-y-2">
+                    {% for o in r.options %}
+                        <div class="flex items-center justify-between px-3 py-2 rounded-xl border text-sm
+                            {% if o.selected and not o.correct %}border-rose-300 bg-rose-50{% elif o.correct %}border-emerald-400 border-dashed bg-emerald-50/40{% else %}border-slate-200{% endif %}">
+                            <span>{{ o.text }}</span>
+                            <span class="text-xs">{% if o.selected %}<span class="text-slate-500">Selected</span> {% endif %}{% if o.correct %}<span class="text-emerald-600">✓</span>{% elif o.selected %}<span class="text-rose-600">✕</span>{% endif %}</span>
+                        </div>
+                    {% endfor %}
+                    </div>
+                    {% if r.q.explanation %}<p class="text-xs text-slate-500 mt-2">💡 {{ r.q.explanation }}</p>{% endif %}
+                {% endif %}
+            </section>
+            {% endfor %}
+        </div>
+
+        <!-- Proctoring report -->
+        <aside class="space-y-5 lg:sticky lg:top-6 self-start">
+            <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+                <h2 class="text-lg font-bold">📷 Proctoring report</h2>
+                <p class="text-xs text-slate-500 mb-4">For your judgement only — this never changes the student's marks.</p>
+
+                <div class="rounded-xl p-3.5 mb-4 border
+                    {% if verdict.0 == 'high' %}bg-rose-50 border-rose-200 text-rose-800
+                    {% elif verdict.0 == 'medium' %}bg-amber-50 border-amber-200 text-amber-800
+                    {% elif verdict.0 == 'low' %}bg-sky-50 border-sky-200 text-sky-800
+                    {% else %}bg-emerald-50 border-emerald-200 text-emerald-800{% endif %}">
+                    <p class="text-sm font-bold">{% if verdict.0 == 'clean' %}✓ {% else %}⚑ {% endif %}{{ verdict.1 }}</p>
+                    {% if verdict.2 %}<ul class="mt-1.5 text-xs space-y-0.5 list-disc list-inside">{% for r in verdict.2 %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 mb-4 text-center">
+                    <div class="rounded-xl p-2.5 {% if phone_count %}bg-rose-50{% else %}bg-slate-50{% endif %}"><p class="text-xl font-extrabold {% if phone_count %}text-rose-600{% endif %}">{{ phone_count }}</p><p class="text-[10px] text-slate-500 font-semibold">📱 Phone</p></div>
+                    <div class="rounded-xl p-2.5 {% if people_count %}bg-rose-50{% else %}bg-slate-50{% endif %}"><p class="text-xl font-extrabold {% if people_count %}text-rose-600{% endif %}">{{ people_count }}</p><p class="text-[10px] text-slate-500 font-semibold">👥 Extra people</p></div>
+                    <div class="rounded-xl p-2.5 {% if gadget_count %}bg-amber-50{% else %}bg-slate-50{% endif %}"><p class="text-xl font-extrabold {% if gadget_count %}text-amber-600{% endif %}">{{ gadget_count }}</p><p class="text-[10px] text-slate-500 font-semibold">💻 Gadgets</p></div>
+                </div>
+
+                <div class="flex items-center justify-between text-sm mb-1">
+                    <span class="font-semibold">Suspicion score</span>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold {% if flagged %}bg-amber-100 text-amber-800{% else %}bg-slate-100 text-slate-600{% endif %}">{{ a.suspicion_score }}/100</span>
+                </div>
+                <div class="h-2 rounded-full bg-slate-100"><div class="h-2 rounded-full {% if flagged %}bg-amber-500{% else %}bg-emerald-500{% endif %}" style="width:{{ a.suspicion_score }}%"></div></div>
+                <p class="text-xs text-slate-500 mt-1 mb-3">{{ leaves }} tab/window leave{{ leaves|pluralize }} (limit {{ test.max_tab_switches }}){% if flagged %} · <span class="text-amber-700 font-semibold">session flagged</span>{% endif %}</p>
+                <div class="space-y-2">
+                {% for s in summary %}
+                    <div class="flex items-center justify-between bg-slate-50 rounded-lg px-3 py-2 text-sm"><span>{{ s.label }}</span><span><span class="text-slate-400 text-xs">×{{ s.count }}</span> <strong>+{{ s.points }}</strong></span></div>
+                {% empty %}
+                    <p class="text-sm text-slate-400">No suspicious events recorded.</p>
+                {% endfor %}
+                </div>
+                <p class="text-[11px] font-bold tracking-wider text-slate-400 mt-5 mb-2">TIMELINE</p>
+                <ul class="max-h-80 overflow-y-auto space-y-2.5 pr-1">
+                {% for e in events %}
+                    <li class="text-sm">
+                        <span class="inline-block w-2 h-2 rounded-full mr-2 {% if e.severity == 'high' %}bg-rose-500{% elif e.severity == 'medium' %}bg-amber-500{% elif e.severity == 'low' %}bg-sky-400{% else %}bg-emerald-400{% endif %}"></span>{{ e.label }}{% if e.detail_text %} <span class="text-slate-500">— {{ e.detail_text }}</span>{% endif %}
+                        <p class="text-xs text-slate-400 ml-4">{{ e.created_at|date:"g:i:s A" }} · {{ e.offset_label }}</p></li>
+                {% empty %}<li class="text-sm text-slate-400">Nothing recorded.</li>{% endfor %}
+                </ul>
+            </section>
+
+            <section class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 text-sm">
+                <h2 class="text-lg font-bold mb-3">Score breakdown</h2>
+                <div class="flex justify-between py-1"><span class="text-slate-500">Objective (auto)</span><span>{{ objective|floatformat:"-1" }}</span></div>
+                <div class="flex justify-between py-1"><span class="text-slate-500">Subjective (you)</span><span>{{ subjective|floatformat:"-1" }}</span></div>
+                <div class="flex justify-between py-2 mt-1 border-t border-slate-100 font-bold"><span>Total</span><span>{{ a.score|floatformat:"-1" }} / {{ total_marks|floatformat:"-1" }}</span></div>
+            </section>
+        </aside>
+    </div>
+</div>
+{% endblock %}

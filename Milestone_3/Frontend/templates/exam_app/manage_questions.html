@@ -1,0 +1,347 @@
+{% extends 'exam_app/teacher_base.html' %}
+{% block title %}Questions{% endblock %}
+{% block page_title %}Questions{% endblock %}
+{% block content %}
+{% include 'exam_app/_test_header.html' %}
+{% if locked %}<div class="mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">🔒 Students have already started this test, so questions are locked to keep scores fair.</div>{% endif %}
+
+
+    <div class="max-w-5xl mx-auto">
+
+        <!-- TOP ACTION BAR: AI Generation & Manual Question Buttons -->
+        <div class="flex items-center justify-between mb-6 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+            <div>
+                <h2 class="text-sm font-bold text-slate-900">Question Pool</h2>
+                <p class="text-xs text-slate-400">Add questions manually or auto-generate using AI.</p>
+            </div>
+            <div class="flex items-center space-x-3">
+                <button type="button" onclick="triggerAIGeneration()" class="px-4 py-2.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl transition shadow-sm flex items-center space-x-1.5">
+                    <span>✨</span>
+                    <span>Generate with AI</span>
+                </button>
+                <button type="button" onclick="openAddModal()" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition shadow-sm flex items-center space-x-1.5">
+                    <span>+</span>
+                    <span>Add Manual Question</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Questions List Container -->
+        <div class="space-y-4">
+            {% for q in questions %}
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 uppercase">
+                            {{ q.get_type_display }}
+                        </span>
+                        
+                        {% if q.is_ai_generated %}
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-purple-50 text-purple-600 uppercase flex items-center space-x-1">
+                            <span>✨</span>
+                            <span>AI Generated</span>
+                        </span>
+                        {% else %}
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 uppercase">
+                            Manual
+                        </span>
+                        {% endif %}
+
+                        <span class="text-xs text-slate-400 font-medium">{{ q.marks|floatformat:0 }} mark{% if q.marks > 1 %}s{% endif %}</span>
+                    </div>
+
+                    <div class="flex items-center space-x-3">
+                        <!-- EDIT BUTTON (Always shown for manual questions) -->
+                        {% if not q.is_ai_generated %}
+                        <button type="button" 
+                                onclick="fetchAndEditQuestion('{{ q.id }}')" 
+                                class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition flex items-center space-x-1">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            <span>Edit</span>
+                        </button>
+                        {% endif %}
+
+                        <!-- DELETE BUTTON -->
+                        <form method="POST" onsubmit="return confirm('Are you sure you want to delete this question?');" class="inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="question_id" value="{{ q.id }}">
+                            <button type="submit" name="delete_question" class="text-xs font-semibold text-rose-500 hover:text-rose-700 transition flex items-center space-x-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                <span>Delete</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <h3 class="text-base font-bold text-slate-900 mb-4">{{ q.prompt }}</h3>
+
+                {% if q.type == 'MULTIPLE_CHOICE' %}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {% for opt in q.options.all %}
+                    <div class="p-3 rounded-xl border {% if opt.is_correct %}border-emerald-200 bg-emerald-50/50 text-emerald-900{% else %}border-slate-200 bg-slate-50/50 text-slate-700{% endif %} flex items-center justify-between text-xs font-medium">
+                        <span>{{ opt.text }}</span>
+                        {% if opt.is_correct %}
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">Correct</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            {% empty %}
+            <div class="text-center py-12 bg-white rounded-2xl border border-dashed border-slate-200">
+                <p class="text-sm font-semibold text-slate-600 mb-1">No questions added yet.</p>
+                <p class="text-xs text-slate-400 mb-4">Use AI generation or add manual questions to get started.</p>
+                <div class="flex justify-center space-x-3">
+                    <button type="button" onclick="triggerAIGeneration()" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-xl shadow-sm">
+                        ✨ Generate with AI
+                    </button>
+                    <button type="button" onclick="openAddModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-sm">
+                        + Add Manual Question
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Add Manual Question Modal -->
+    <div id="addQuestionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-xl w-full space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-base font-bold text-slate-900">Add Manual Question</h3>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="add_question" value="1">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Question Type</label>
+                        <select name="type" id="add_question_type_select" onchange="toggleAddOptionFields()" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+                            <option value="MULTIPLE_CHOICE" selected>Multiple Choice (MCQ)</option>
+                            <option value="SUBJECTIVE">Subjective / Essay</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Difficulty</label>
+                        <select name="difficulty" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+                            <option value="Easy">Easy</option>
+                            <option value="Medium" selected>Medium</option>
+                            <option value="Hard">Hard</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Question Prompt</label>
+                    <textarea name="prompt" rows="3" required placeholder="Enter question text here..." class="w-full border border-slate-200 rounded-xl p-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Marks</label>
+                    <input type="number" step="0.5" name="marks" value="1" required class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+
+                <!-- MCQ Options Section -->
+                <div id="add_mcq_options_section" class="space-y-3 pt-2 border-t border-slate-100">
+                    <label class="block text-xs font-bold text-slate-700">Answer Options & Correct Choice</label>
+                    
+                    <div class="space-y-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">A</span>
+                            <input type="text" name="option_a" placeholder="Option A" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">B</span>
+                            <input type="text" name="option_b" placeholder="Option B" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">C</span>
+                            <input type="text" name="option_c" placeholder="Option C" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">D</span>
+                            <input type="text" name="option_d" placeholder="Option D" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Select Correct Option</label>
+                        <select name="correct_option" class="w-full border border-slate-200 rounded-xl p-2 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+                            <option value="A">Option A</option>
+                            <option value="B">Option B</option>
+                            <option value="C">Option C</option>
+                            <option value="D">Option D</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-3">
+                    <button type="button" onclick="closeAddModal()" class="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl">Add Question</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Question Modal -->
+    <div id="editQuestionModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-xl w-full space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 class="text-base font-bold text-slate-900">Edit Question</h3>
+            <form method="POST" class="space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="edit_question" value="1">
+                <input type="hidden" name="question_id" id="edit_question_id">
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Difficulty</label>
+                        <select name="difficulty" id="edit_difficulty" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+                            <option value="Easy">Easy</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Hard">Hard</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Marks</label>
+                        <input type="number" step="0.5" name="marks" id="edit_marks" required class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Question Prompt</label>
+                    <textarea name="prompt" id="edit_prompt" rows="3" required class="w-full border border-slate-200 rounded-xl p-3 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+                </div>
+
+                <!-- MCQ Options Section for Edit -->
+                <div id="edit_mcq_options_section" class="space-y-3 pt-2 border-t border-slate-100 hidden">
+                    <label class="block text-xs font-bold text-slate-700">Answer Options & Correct Choice</label>
+                    
+                    <div class="space-y-2">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">A</span>
+                            <input type="text" name="option_a" id="edit_option_a" placeholder="Option A" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">B</span>
+                            <input type="text" name="option_b" id="edit_option_b" placeholder="Option B" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">C</span>
+                            <input type="text" name="option_c" id="edit_option_c" placeholder="Option C" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400 w-4">D</span>
+                            <input type="text" name="option_d" id="edit_option_d" placeholder="Option D" class="flex-1 border border-slate-200 rounded-xl p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Select Correct Option</label>
+                        <select name="correct_option" id="edit_correct_option" class="w-full border border-slate-200 rounded-xl p-2 text-xs bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none font-medium">
+                            <option value="A">Option A</option>
+                            <option value="B">Option B</option>
+                            <option value="C">Option C</option>
+                            <option value="D">Option D</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end space-x-3 pt-3">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openAddModal() {
+            document.getElementById('addQuestionModal').classList.remove('hidden');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addQuestionModal').classList.add('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editQuestionModal').classList.add('hidden');
+        }
+
+        function toggleAddOptionFields() {
+            const type = document.getElementById('add_question_type_select').value;
+            const mcqSection = document.getElementById('add_mcq_options_section');
+            if (type === 'MULTIPLE_CHOICE') {
+                mcqSection.classList.remove('hidden');
+            } else {
+                mcqSection.classList.add('hidden');
+            }
+        }
+
+        function fetchAndEditQuestion(questionId) {
+            fetch(`/api/question/${questionId}/`, {
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'success' || data.question) {
+                    const q = data.question || data;
+                    document.getElementById('edit_question_id').value = q.id;
+                    document.getElementById('edit_prompt').value = q.prompt;
+                    document.getElementById('edit_marks').value = q.marks;
+                    document.getElementById('edit_difficulty').value = q.difficulty;
+
+                    const mcqSection = document.getElementById('edit_mcq_options_section');
+                    if (q.type === 'MULTIPLE_CHOICE') {
+                        mcqSection.classList.remove('hidden');
+                        if (q.options && q.options.length >= 4) {
+                            document.getElementById('edit_option_a').value = q.options[0].text;
+                            document.getElementById('edit_option_b').value = q.options[1].text;
+                            document.getElementById('edit_option_c').value = q.options[2].text;
+                            document.getElementById('edit_option_d').value = q.options[3].text;
+                            
+                            let correctKey = 'A';
+                            if (q.options[1].is_correct) correctKey = 'B';
+                            if (q.options[2].is_correct) correctKey = 'C';
+                            if (q.options[3].is_correct) correctKey = 'D';
+                            document.getElementById('edit_correct_option').value = correctKey;
+                        }
+                    } else {
+                        mcqSection.classList.add('hidden');
+                    }
+                    document.getElementById('editQuestionModal').classList.remove('hidden');
+                } else {
+                    alert('Failed to fetch question details.');
+                }
+            })
+            .catch(err => {
+                alert('Error loading question details: ' + err.message);
+            });
+        }
+
+        function triggerAIGeneration() {
+            if (confirm("Generate questions using AI based on test topic?")) {
+                fetch("{% url 'api_generate_questions' test.id %}", {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.status === 'success' || data.success) {
+                        location.reload();
+                    } else {
+                        alert("AI Generation Error: " + (data.error || data.message || 'Failed to generate AI questions.'));
+                    }
+                })
+                .catch(err => {
+                    alert('Error connecting to AI backend: ' + err.message);
+                });
+            }
+        }
+    </script>
+
+{% endblock %}

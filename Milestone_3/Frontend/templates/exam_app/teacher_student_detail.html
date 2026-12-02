@@ -1,0 +1,22 @@
+{% extends 'exam_app/teacher_base.html' %}
+{% block title %}{{ student.full_name }}{% endblock %}
+{% block page_title %}{{ student.full_name }}{% endblock %}
+{% block page_subtitle %}<p class="text-xs text-slate-400 -mt-0.5"><a href="{% url 'teacher_students_overview' %}" class="hover:underline">← All students</a></p>{% endblock %}
+
+{% block content %}
+<section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-4"><div class="w-14 h-14 rounded-full bg-indigo-600 text-white text-lg font-bold flex items-center justify-center">{{ student.initials }}</div>
+        <div><p class="text-xl font-extrabold">{{ student.full_name }}</p><p class="text-sm text-slate-500">{{ student.email }} · {{ student.roll_number }}</p><p class="text-xs text-slate-400">{{ student.institute }} · {{ student.class_year }}</p></div></div>
+    <div class="flex gap-6 text-center"><div><p class="text-2xl font-black">{% if avg is not None %}{{ avg }}%{% else %}–{% endif %}</p><p class="text-xs text-slate-500">Average</p></div><div><p class="text-2xl font-black">{{ items|length }}</p><p class="text-xs text-slate-500">Assigned</p></div><div><p class="text-2xl font-black {% if flags %}text-rose-600{% endif %}">{{ flags }}</p><p class="text-xs text-slate-500">Flagged</p></div></div>
+</section>
+<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><table class="w-full text-left text-sm">
+    <thead><tr class="bg-slate-50 text-[11px] font-bold text-slate-400 uppercase tracking-wider"><th class="py-3 px-5">Test</th><th class="py-3 px-4">Status</th><th class="py-3 px-4">Score</th><th class="py-3 px-4">Suspicion</th><th class="py-3 px-5"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for i in items %}
+        <tr class="hover:bg-slate-50/60"><td class="py-3.5 px-5 font-bold">{{ i.a.test.title }}<p class="text-xs text-slate-400 font-normal">{{ i.a.test.subject }}</p></td>
+            <td class="py-3.5 px-4 text-xs font-semibold">{% if i.state == 'completed' %}{% if i.a.is_finalised %}<span class="text-indigo-700">Finalised</span>{% else %}<span class="text-amber-700">Ready to review</span>{% endif %}{% elif i.state == 'in_progress' %}<span class="text-emerald-600">In progress</span>{% elif i.state == 'missed' %}<span class="text-rose-600">Missed</span>{% else %}<span class="text-slate-500">Not started</span>{% endif %}</td>
+            <td class="py-3.5 px-4 font-bold">{% if i.pct is not None %}{{ i.pct }}% <span class="text-xs text-slate-400 font-normal">({{ i.a.score|floatformat:"-1" }}/{{ i.marks|floatformat:"-1" }})</span>{% else %}–{% endif %}</td>
+            <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold {% if i.flagged %}bg-rose-100 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ i.a.suspicion_score }}/100</span></td>
+            <td class="py-3.5 px-5 text-right">{% if i.a.started_at or i.a.is_completed %}<a href="{% url 'teacher_attempt' i.a.id %}" class="text-xs font-semibold text-indigo-600 hover:underline">Review →</a>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></section>
+{% endblock %}

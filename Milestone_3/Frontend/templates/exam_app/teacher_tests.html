@@ -1,0 +1,61 @@
+{% extends 'exam_app/teacher_base.html' %}
+{% block title %}Tests{% endblock %}
+{% block page_title %}Tests{% endblock %}
+{% block header_actions %}<a href="{% url 'create_test' %}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-sm">✨ New test</a>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div class="flex gap-1 bg-white border border-slate-200 rounded-xl p-1 text-sm font-semibold">
+        <a href="?status=all&q={{ q|urlencode }}" class="px-3 py-1.5 rounded-lg {% if status == 'ALL' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}">All {{ counts.ALL }}</a>
+        <a href="?status=published&q={{ q|urlencode }}" class="px-3 py-1.5 rounded-lg {% if status == 'PUBLISHED' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}">Published {{ counts.PUBLISHED|default:0 }}</a>
+        <a href="?status=draft&q={{ q|urlencode }}" class="px-3 py-1.5 rounded-lg {% if status == 'DRAFT' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}">Drafts {{ counts.DRAFT|default:0 }}</a>
+        <a href="?status=closed&q={{ q|urlencode }}" class="px-3 py-1.5 rounded-lg {% if status == 'CLOSED' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}">Closed {{ counts.CLOSED|default:0 }}</a>
+    </div>
+    <form method="get" class="flex gap-2"><input type="hidden" name="status" value="{{ status|lower }}">
+        <input name="q" value="{{ q }}" placeholder="Search title or subject…" class="px-4 py-2 rounded-xl border border-slate-200 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+        <button class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold">Search</button></form>
+</div>
+
+<div class="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+{% for r in rows %}
+    <article class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+        <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0"><a href="{% url 'test_results' r.test.id %}" class="font-bold text-slate-900 hover:text-indigo-600 line-clamp-2">{{ r.test.title }}</a>
+                <p class="text-xs text-slate-400 mt-0.5">{{ r.test.subject }} · {{ r.test.difficulty }}</p></div>
+            {% include 'exam_app/_status_pill.html' with status=r.test.status %}
+        </div>
+        <div class="grid grid-cols-3 gap-2 my-4 text-center">
+            <div class="bg-slate-50 rounded-xl py-2"><p class="font-extrabold">{{ r.questions }}</p><p class="text-[10px] text-slate-500 font-semibold">Questions</p></div>
+            <div class="bg-slate-50 rounded-xl py-2"><p class="font-extrabold">{{ r.test.duration_minutes }}m</p><p class="text-[10px] text-slate-500 font-semibold">Duration</p></div>
+            <div class="bg-slate-50 rounded-xl py-2"><p class="font-extrabold">{% if r.avg is not None %}{{ r.avg }}%{% else %}–{% endif %}</p><p class="text-[10px] text-slate-500 font-semibold">Average</p></div>
+        </div>
+        <p class="text-xs font-semibold">{{ r.submitted }}/{{ r.assigned }} submitted{% if r.in_progress %} <span class="text-emerald-600 font-normal">· {{ r.in_progress }} live</span>{% endif %}</p>
+        <div class="h-1.5 rounded-full bg-slate-100 mt-1.5 mb-3"><div class="h-1.5 rounded-full bg-indigo-500" style="width:{{ r.completion }}%"></div></div>
+        <div class="flex flex-wrap gap-1.5 mb-4 min-h-[22px]">
+            {% if r.test.proctoring_enabled %}<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700">📷 Proctored</span>{% endif %}
+            {% if r.test.opens_at %}<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Opens {{ r.test.opens_at|date:"j M, g:i A" }}</span>{% endif %}
+            {% if r.flagged %}<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">⚑ {{ r.flagged }} flagged</span>{% endif %}
+            {% if r.awaiting %}<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">✎ {{ r.awaiting }} to review</span>{% endif %}
+        </div>
+        <div class="mt-auto flex items-center justify-between border-t border-slate-100 pt-3 text-xs font-semibold">
+            <div class="space-x-3"><a href="{% url 'manage_questions' r.test.id %}" class="text-indigo-600 hover:underline">Questions</a><a href="{% url 'assign_students' r.test.id %}" class="text-emerald-600 hover:underline">Roster</a><a href="{% url 'test_results' r.test.id %}" class="text-purple-600 hover:underline">Results</a></div>
+            <details class="relative"><summary class="px-2 py-1 rounded-lg hover:bg-slate-100 text-slate-500">⋯</summary>
+                <div class="absolute right-0 bottom-8 w-48 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-10">
+                    <a href="{% url 'edit_test' r.test.id %}" class="block px-3 py-2 rounded-lg hover:bg-slate-50">Edit details</a>
+                    <form method="post" action="{% url 'duplicate_test' r.test.id %}">{% csrf_token %}<button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50">Duplicate</button></form>
+                    {% if r.test.status == 'DRAFT' %}<form method="post" action="{% url 'publish_test' r.test.id %}">{% csrf_token %}<input type="hidden" name="action" value="publish"><input type="hidden" name="next" value="teacher_tests"><button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-emerald-700">Publish</button></form>
+                    {% elif r.test.status == 'PUBLISHED' %}
+                        <form method="post" action="{% url 'publish_test' r.test.id %}">{% csrf_token %}<input type="hidden" name="action" value="close"><input type="hidden" name="next" value="teacher_tests"><button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 text-amber-700" onclick="return confirm('Close this test? Students will no longer be able to start it.')">Close test</button></form>
+                        {% if not r.submitted and not r.in_progress %}<form method="post" action="{% url 'publish_test' r.test.id %}">{% csrf_token %}<input type="hidden" name="action" value="unpublish"><input type="hidden" name="next" value="teacher_tests"><button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50">Back to draft</button></form>{% endif %}
+                    {% endif %}
+                    {% if not r.submitted and not r.in_progress %}<form method="post" action="{% url 'delete_test' r.test.id %}">{% csrf_token %}<button class="w-full text-left px-3 py-2 rounded-lg hover:bg-rose-50 text-rose-600" onclick="return confirm('Delete this test permanently?')">Delete</button></form>{% endif %}
+                </div></details>
+        </div>
+    </article>
+{% empty %}
+    <div class="md:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-dashed border-slate-300 py-16 text-center">
+        <p class="text-4xl mb-2">📝</p><p class="font-bold">{% if q or status != 'ALL' %}No tests match your filters.{% else %}You haven't created a test yet.{% endif %}</p>
+        <a href="{% url 'create_test' %}" class="inline-block mt-4 px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Create a test</a></div>
+{% endfor %}
+</div>
+{% endblock %}

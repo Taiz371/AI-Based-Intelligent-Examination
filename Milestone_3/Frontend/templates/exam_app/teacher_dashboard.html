@@ -1,0 +1,99 @@
+{% extends 'exam_app/teacher_base.html' %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_subtitle %}<p class="text-xs text-slate-400 -mt-0.5">{{ today|date:"l, j F Y" }}</p>{% endblock %}
+{% block header_actions %}<a href="{% url 'create_test' %}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-sm">✨ New test</a>{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h2 class="text-2xl font-black text-slate-900">Welcome back, Prof. {{ teacher.last_name }}</h2>
+    <p class="text-sm text-slate-500 mt-1">
+        {% if attention_total %}{{ attention_total }} item{{ attention_total|pluralize }} need{{ attention_total|pluralize:"s," }} your attention.{% else %}You're all caught up.{% endif %}
+        {% if live_count %}<span class="text-emerald-600 font-semibold"> {{ live_count }} student{{ live_count|pluralize }} sitting a test right now.</span>{% endif %}
+    </p>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-7">
+    <a href="{% url 'teacher_tests' %}?status=published" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-300 transition">
+        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Published tests</p>
+        <p class="text-3xl font-black mt-1">{{ published_tests_count }}</p><p class="text-xs text-slate-400 mt-1">{{ draft_tests_count }} draft{{ draft_tests_count|pluralize }}</p></a>
+    <a href="{% url 'teacher_students_overview' %}" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-300 transition">
+        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">My students</p>
+        <p class="text-3xl font-black text-indigo-600 mt-1">{{ total_students }}</p><p class="text-xs text-slate-400 mt-1">assigned to my tests</p></a>
+    <a href="{% url 'teacher_results_overview' %}" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:border-indigo-300 transition">
+        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Class average</p>
+        <p class="text-3xl font-black mt-1">{% if class_average is not None %}{{ class_average }}%{% else %}–{% endif %}</p><p class="text-xs text-slate-400 mt-1">{{ submissions_total }} submission{{ submissions_total|pluralize }}</p></a>
+    <a href="{% url 'teacher_results_overview' %}" class="bg-white p-5 rounded-2xl border {% if pending_submissions %}border-amber-300{% else %}border-slate-200{% endif %} shadow-sm hover:border-amber-400 transition">
+        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">To review</p>
+        <p class="text-3xl font-black text-amber-500 mt-1">{{ pending_submissions }}</p><p class="text-xs text-slate-400 mt-1">not finalised</p></a>
+    <a href="{% url 'teacher_students_overview' %}?filter=risk" class="bg-white p-5 rounded-2xl border {% if flagged_total %}border-rose-300{% else %}border-slate-200{% endif %} shadow-sm hover:border-rose-400 transition">
+        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Integrity alerts</p>
+        <p class="text-3xl font-black {% if flagged_total %}text-rose-600{% endif %} mt-1">{{ flagged_total }}</p><p class="text-xs text-slate-400 mt-1">flagged sessions</p></a>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6 mb-7">
+    <section class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between"><h2 class="font-bold">Needs your attention</h2><span class="text-xs text-slate-400">Flagged first</span></div>
+        <ul class="divide-y divide-slate-100">
+        {% for it in attention %}
+            <li><a href="{% url 'teacher_attempt' it.a.id %}" class="flex items-center justify-between gap-3 px-6 py-3.5 hover:bg-slate-50">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 {% if it.kind == 'flag' %}bg-rose-100 text-rose-700{% else %}bg-amber-100 text-amber-700{% endif %}">{{ it.a.student.initials }}</div>
+                    <div class="min-w-0"><p class="text-sm font-semibold truncate">{{ it.a.student.full_name }} <span class="text-slate-400 font-normal">· {{ it.a.test.title }}</span></p><p class="text-xs text-slate-500">{% if it.when %}{{ it.when|timesince }} ago{% endif %}</p></div>
+                </div>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full flex-shrink-0 {% if it.kind == 'flag' %}bg-rose-100 text-rose-700{% else %}bg-amber-100 text-amber-700{% endif %}">{% if it.kind == 'flag' %}⚑{% else %}✎{% endif %} {{ it.text }}</span>
+            </a></li>
+        {% empty %}<li class="px-6 py-10 text-center text-sm text-slate-400">✓ Nothing pending.</li>{% endfor %}
+        </ul>
+        {% if attention_total > 8 %}<p class="px-6 py-3 text-xs text-slate-400 border-t border-slate-100">+ {{ attention_total|add:"-8" }} more — see Results and Students.</p>{% endif %}
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between"><h2 class="font-bold">Live now</h2>
+            <span class="flex items-center gap-1.5 text-xs {% if live_count %}text-emerald-600{% else %}text-slate-400{% endif %}"><span class="w-2 h-2 rounded-full {% if live_count %}bg-emerald-500 animate-pulse{% else %}bg-slate-300{% endif %}"></span>{{ live_count }} active</span></div>
+        <ul id="liveList" class="divide-y divide-slate-100">
+        {% for a in live_now %}
+            <li><a href="{% url 'teacher_attempt' a.id %}" class="flex items-center justify-between px-6 py-3 hover:bg-slate-50">
+                <div class="min-w-0"><p class="text-sm font-semibold truncate">{{ a.student.full_name }}</p><p class="text-xs text-slate-500 truncate">{{ a.test.title }}</p></div>
+                <span class="text-xs font-bold {% if a.suspicion_score >= 40 %}text-rose-600{% else %}text-slate-400{% endif %}" title="Suspicion score">{{ a.suspicion_score }}</span></a></li>
+        {% empty %}<li class="px-6 py-10 text-center text-sm text-slate-400">No one is taking a test right now.</li>{% endfor %}
+        </ul>
+    </section>
+</div>
+
+<div class="grid lg:grid-cols-3 gap-6">
+    <section class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex items-center justify-between"><h2 class="font-bold">Recent tests</h2><a href="{% url 'teacher_tests' %}" class="text-xs font-semibold text-indigo-600 hover:underline">View all {{ test_total }} →</a></div>
+        <div class="overflow-x-auto"><table class="w-full text-left text-sm">
+            <thead><tr class="bg-slate-50 text-[11px] font-bold text-slate-400 uppercase tracking-wider"><th class="py-3 px-5">Test</th><th class="py-3 px-4">Status</th><th class="py-3 px-4">Submitted</th><th class="py-3 px-4">Avg</th><th class="py-3 px-5 text-right"></th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+            {% for r in test_rows %}
+                <tr class="hover:bg-slate-50/60">
+                    <td class="py-3.5 px-5"><a href="{% url 'test_results' r.test.id %}" class="font-bold hover:text-indigo-600">{{ r.test.title }}</a><p class="text-xs text-slate-400">{{ r.test.subject }} · {{ r.questions }} Q</p></td>
+                    <td class="py-3.5 px-4">{% include 'exam_app/_status_pill.html' with status=r.test.status %}</td>
+                    <td class="py-3.5 px-4 w-40"><p class="text-xs font-semibold">{{ r.submitted }}/{{ r.assigned }}{% if r.in_progress %} <span class="text-emerald-600 font-normal">· {{ r.in_progress }} live</span>{% endif %}</p><div class="h-1.5 rounded-full bg-slate-100 mt-1"><div class="h-1.5 rounded-full bg-indigo-500" style="width:{{ r.completion }}%"></div></div></td>
+                    <td class="py-3.5 px-4 font-semibold">{% if r.avg is not None %}{{ r.avg }}%{% else %}<span class="text-slate-300">–</span>{% endif %}</td>
+                    <td class="py-3.5 px-5 text-right whitespace-nowrap">{% if r.flagged %}<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">⚑ {{ r.flagged }}</span>{% endif %}{% if r.awaiting %} <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">✎ {{ r.awaiting }}</span>{% endif %}</td>
+                </tr>
+            {% empty %}<tr><td colspan="5" class="py-12 text-center text-slate-400 text-sm">No tests yet — create your first one.</td></tr>{% endfor %}
+            </tbody></table></div>
+    </section>
+
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <h2 class="font-bold mb-1">Score distribution</h2><p class="text-xs text-slate-400 mb-4">All submitted tests, % of marks</p>
+        <div class="space-y-2.5">
+        {% for b in score_buckets %}
+            <div class="flex items-center gap-3 text-xs"><span class="w-12 text-slate-500 font-semibold">{{ b.label }}</span>
+                <div class="flex-1 h-5 bg-slate-100 rounded-md overflow-hidden"><div class="h-5 bg-indigo-500 rounded-md" style="width:{{ b.pct }}%"></div></div><span class="w-6 text-right font-bold">{{ b.count }}</span></div>
+        {% endfor %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Keep "Live now" and the sidebar badges fresh without a manual refresh (every 30s, only while the tab is visible).
+setInterval(function () { if (!document.hidden) location.reload(); }, 30000);
+</script>
+{% endblock %}

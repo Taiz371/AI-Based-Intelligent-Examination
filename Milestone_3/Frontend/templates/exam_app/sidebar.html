@@ -1,0 +1,41 @@
+<aside class="w-64 bg-white border-r border-slate-200 p-5 flex flex-col justify-between flex-shrink-0 h-screen sticky top-0">
+    <div>
+        <!-- Brand Header -->
+        <div class="flex items-center space-x-3 px-2 py-2 mb-8">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-indigo-200">🎓</div>
+            <span class="font-bold text-xl text-slate-900 tracking-tight">ExamAI</span>
+        </div>
+
+        <!-- Section 1: Overview -->
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 mb-2">OVERVIEW</p>
+        <nav class="space-y-1 mb-6">
+            <a href="{% url 'student_dashboard' %}" class="flex items-center space-x-3 px-3 py-2.5 text-sm font-semibold rounded-xl transition {% if active_nav == 'dashboard' %}bg-indigo-50 text-indigo-600{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <span>Dashboard</span>
+            </a>
+        </nav>
+
+        <!-- Section 2: Learning -->
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 mb-2">LEARNING</p>
+        <nav class="space-y-1">
+            <a href="{% url 'student_my_tests' %}" class="flex items-center space-x-3 px-3 py-2.5 text-sm font-semibold rounded-xl transition {% if active_nav == 'my_tests' %}bg-indigo-50 text-indigo-600{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span>My Tests</span>
+            </a>
+            <a href="{% url 'student_practice' %}" class="flex items-center space-x-3 px-3 py-2.5 text-sm font-semibold rounded-xl transition {% if active_nav == 'practice' %}bg-indigo-50 text-indigo-600{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                <span>Practice</span>
+            </a>
+            <a href="{% url 'student_results' %}" class="flex items-center space-x-3 px-3 py-2.5 text-sm font-semibold rounded-xl transition {% if active_nav == 'results' %}bg-indigo-50 text-indigo-600{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                <span>Results</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Student Info Widget -->
+    <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
+        <p class="text-xs font-bold text-slate-900">Student portal</p>
+        <p class="text-[11px] text-slate-500">Practice with AI-generated tests</p>
+    </div>
+</aside>

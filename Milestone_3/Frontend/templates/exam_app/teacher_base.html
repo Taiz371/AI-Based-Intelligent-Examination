@@ -1,0 +1,126 @@
+{% comment %}
+  Shared layout for every teacher page. Child templates fill: title, page_title, page_subtitle, header_actions, content, scripts.
+  Profile + sidebar badges come from exam_app.context_processors.teacher_portal (no view passes them by hand).
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Teacher Portal{% endblock %} · ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .nav-link { display:flex; align-items:center; gap:.75rem; padding:.6rem .75rem; border-radius:.75rem; font-size:.875rem; font-weight:600; color:#475569; transition:.15s; }
+        .nav-link:hover { background:#f1f5f9; color:#0f172a; }
+        .nav-link.active { background:#eef2ff; color:#4338ca; }
+        .toast { animation: slidein .25s ease-out; }
+        @keyframes slidein { from { opacity:0; transform:translateY(-8px);} to { opacity:1; transform:none;} }
+        details > summary { list-style:none; cursor:pointer; } details > summary::-webkit-details-marker { display:none; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased">
+
+<!-- Mobile drawer backdrop -->
+<div id="backdrop" class="hidden fixed inset-0 bg-slate-900/40 z-40 lg:hidden"></div>
+
+<aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-white border-r border-slate-200 z-50 flex flex-col justify-between p-4 -translate-x-full lg:translate-x-0 transition-transform">
+    <div>
+        <a href="{% url 'teacher_dashboard' %}" class="flex items-center gap-3 px-2 py-2 mb-6">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-200">🎓</div>
+            <div><p class="font-extrabold text-lg leading-none text-slate-900">ExamAI</p><p class="text-[10px] font-semibold text-slate-400 mt-1">TEACHER PORTAL</p></div>
+        </a>
+
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 mb-2">Overview</p>
+        <nav class="space-y-1 mb-5">
+            <a href="{% url 'teacher_dashboard' %}" class="nav-link {% if active_nav == 'dashboard' %}active{% endif %}"><span>📊</span><span>Dashboard</span></a>
+        </nav>
+
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 mb-2">Assessments</p>
+        <nav class="space-y-1 mb-5">
+            <a href="{% url 'teacher_tests' %}" class="nav-link {% if active_nav == 'tests' %}active{% endif %}"><span>📝</span><span>Tests</span></a>
+            <a href="{% url 'teacher_results_overview' %}" class="nav-link {% if active_nav == 'results' %}active{% endif %}"><span>🎯</span><span class="flex-1">Results</span>
+                {% if portal_badges.to_review %}<span class="text-[10px] font-bold bg-amber-100 text-amber-700 rounded-full px-2 py-0.5">{{ portal_badges.to_review }}</span>{% endif %}</a>
+            <a href="{% url 'teacher_students_overview' %}" class="nav-link {% if active_nav == 'students' %}active{% endif %}"><span>👥</span><span class="flex-1">Students</span>
+                {% if portal_badges.flagged %}<span class="text-[10px] font-bold bg-rose-100 text-rose-700 rounded-full px-2 py-0.5" title="Flagged sessions">⚑ {{ portal_badges.flagged }}</span>{% endif %}</a>
+        </nav>
+
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 mb-2">Account</p>
+        <nav class="space-y-1">
+            <a href="{% url 'teacher_profile' %}" class="nav-link {% if active_nav == 'profile' %}active{% endif %}"><span>👤</span><span>My profile</span></a>
+            <a href="{% url 'user_logout' %}" class="nav-link"><span>🚪</span><span>Sign out</span></a>
+        </nav>
+    </div>
+
+    {% if portal_badges.live %}
+    <a href="{% url 'teacher_dashboard' %}" class="block rounded-2xl bg-emerald-50 border border-emerald-100 p-3.5">
+        <p class="flex items-center gap-2 text-xs font-bold text-emerald-700"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>{{ portal_badges.live }} student{{ portal_badges.live|pluralize }} testing now</p>
+        <p class="text-[11px] text-emerald-600 mt-0.5">Open the dashboard to watch.</p>
+    </a>
+    {% else %}
+    <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5"><p class="text-xs font-bold text-slate-700">All quiet</p><p class="text-[11px] text-slate-500">No live exam sessions.</p></div>
+    {% endif %}
+</aside>
+
+<div class="lg:pl-64 min-h-screen flex flex-col">
+    <!-- Top bar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-8 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3 min-w-0">
+            <button id="menuBtn" type="button" class="lg:hidden p-2 -ml-2 rounded-lg hover:bg-slate-100" aria-label="Open menu">☰</button>
+            <div class="min-w-0">
+                <h1 class="text-lg font-extrabold text-slate-900 truncate">{% block page_title %}{% endblock %}</h1>
+                {% block page_subtitle %}{% endblock %}
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            {% block header_actions %}{% endblock %}
+            <a href="{% url 'teacher_dashboard' %}" class="relative p-2 rounded-xl hover:bg-slate-100" title="Alerts">
+                🔔{% if portal_badges.flagged or portal_badges.to_review %}<span class="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white"></span>{% endif %}
+            </a>
+            <details class="relative">
+                <summary class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full hover:bg-slate-100">
+                    <span class="w-8 h-8 rounded-full bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">{{ portal_teacher.initials }}</span>
+                    <span class="hidden sm:block text-left leading-tight"><span class="block text-xs font-bold text-slate-900">Prof. {{ portal_teacher.last_name }}</span><span class="block text-[10px] text-slate-500">{{ portal_teacher.department }}</span></span>
+                </summary>
+                <div class="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-2xl shadow-xl p-2 text-sm">
+                    <p class="px-3 py-2 text-xs text-slate-500 truncate">{{ portal_teacher.email }}</p>
+                    <a href="{% url 'teacher_profile' %}" class="block px-3 py-2 rounded-lg hover:bg-slate-50 font-semibold">My profile</a>
+                    <a href="{% url 'user_logout' %}" class="block px-3 py-2 rounded-lg hover:bg-slate-50 font-semibold text-rose-600">Sign out</a>
+                </div>
+            </details>
+        </div>
+    </header>
+
+    <!-- Flash messages -->
+    {% if messages %}
+    <div id="toasts" class="fixed top-20 right-4 sm:right-8 z-[60] space-y-2 w-[calc(100%-2rem)] sm:w-96">
+        {% for m in messages %}
+        <div class="toast flex items-start gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium bg-white
+            {% if m.tags == 'error' %}border-rose-200 text-rose-800{% elif m.tags == 'success' %}border-emerald-200 text-emerald-800{% else %}border-slate-200 text-slate-700{% endif %}">
+            <span>{% if m.tags == 'error' %}⚠️{% elif m.tags == 'success' %}✅{% else %}ℹ️{% endif %}</span>
+            <span class="flex-1">{{ m }}</span>
+            <button type="button" class="text-slate-400 hover:text-slate-700" onclick="this.parentElement.remove()">✕</button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <main class="flex-1 px-4 sm:px-8 py-7 max-w-[1400px] w-full mx-auto">
+        {% block content %}{% endblock %}
+    </main>
+    <footer class="px-8 py-4 text-[11px] text-slate-400 border-t border-slate-100">ExamAI Teacher Portal · Proctoring scores are advisory and never change a student's marks.</footer>
+</div>
+
+<script>
+(function () {
+    var sb = document.getElementById('sidebar'), bd = document.getElementById('backdrop');
+    function toggle(open) { sb.classList.toggle('-translate-x-full', !open); bd.classList.toggle('hidden', !open); }
+    document.getElementById('menuBtn').onclick = function () { toggle(true); };
+    bd.onclick = function () { toggle(false); };
+    setTimeout(function () { document.querySelectorAll('#toasts .toast').forEach(function (t) { t.style.transition = 'opacity .4s'; t.style.opacity = 0; setTimeout(function () { t.remove(); }, 400); }); }, 5000);
+    document.addEventListener('click', function (e) { document.querySelectorAll('details[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
+})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

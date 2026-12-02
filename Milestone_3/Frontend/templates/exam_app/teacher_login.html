@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teacher Sign In | ExamAI</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        body { display: flex; height: 100vh; background-color: #f8f9fa; }
+        .left-panel { background: linear-gradient(135deg, #4f46e5, #0284c7); color: white; width: 45%; padding: 60px; display: flex; flex-direction: column; justify-content: center; }
+        .badge { background: rgba(255, 255, 255, 0.2); padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; width: fit-content; margin-bottom: 24px; letter-spacing: 0.5px; }
+        .left-panel h1 { font-size: 2.8rem; font-weight: 700; line-height: 1.2; margin-bottom: 20px; }
+        .left-panel p { font-size: 1.05rem; opacity: 0.9; margin-bottom: 30px; line-height: 1.5; }
+        .feature-item { background: rgba(255, 255, 255, 0.12); padding: 12px 18px; border-radius: 10px; margin-bottom: 12px; font-size: 0.95rem; display: flex; align-items: center; gap: 10px; backdrop-filter: blur(5px); }
+        .right-panel { width: 55%; padding: 60px; display: flex; flex-direction: column; justify-content: center; background-color: #ffffff; overflow-y: auto; }
+        .form-container { max-width: 440px; margin: 0 auto; width: 100%; }
+        .sub-header { color: #4f46e5; font-size: 0.75rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+        .right-panel h2 { font-size: 2rem; font-weight: 700; color: #111827; margin-bottom: 6px; }
+        .subtitle { color: #6b7280; font-size: 0.9rem; margin-bottom: 28px; }
+        .form-group { flex: 1; display: flex; flex-direction: column; margin-bottom: 18px; }
+        label { font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: #374151; }
+        input { padding: 11px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 0.95rem; outline: none; transition: border-color 0.2s; }
+        input:focus { border-color: #4f46e5; }
+        .btn-submit { background-color: #111827; color: white; border: none; padding: 12px; border-radius: 8px; font-weight: 600; font-size: 0.95rem; cursor: pointer; width: 100%; margin-top: 10px; transition: background-color 0.2s; }
+        .btn-submit:hover { background-color: #1f2937; }
+        .alert-error { background-color: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 18px; }
+        .register-link { text-align: center; margin-top: 20px; font-size: 0.9rem; color: #6b7280; }
+        .register-link a { color: #4f46e5; font-weight: 600; text-decoration: none; }
+        .register-link a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+    <div class="left-panel">
+        <div class="badge">✦ FOR TEACHERS</div>
+        <h1>Welcome back to ExamAI</h1>
+        <p>Manage your assessments, review student submissions, and auto-generate questions.</p>
+        <div class="feature-item">✓ Manage active and draft exams</div>
+        <div class="feature-item">✓ AI-powered automated grading</div>
+        <div class="feature-item">✓ Detailed student analytics</div>
+    </div>
+
+    <div class="right-panel">
+        <div class="form-container">
+            <div class="sub-header">TEACHER PORTAL</div>
+            <h2>Sign in to your account</h2>
+            <p class="subtitle">Enter your credentials to access your dashboard.</p>
+
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="alert-error">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label>Email address</label>
+                    {{ form.email }}
+                </div>
+
+                <div class="form-group">
+                    <label>Password</label>
+                    {{ form.password }}
+                </div>
+
+                <button type="submit" class="btn-submit">Sign In</button>
+            </form>
+
+            <div class="register-link">
+                Don't have an account? <a href="{% url 'teacher_register' %}">Create account</a>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

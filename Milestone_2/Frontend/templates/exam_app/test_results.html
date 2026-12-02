@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ test.title }} Results - ExamIQ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+    <div class="flex min-h-screen">
+        <!-- Sidebar Navigation -->
+        <aside class="w-64 bg-white border-r border-slate-200 flex flex-col justify-between p-6">
+            <div>
+                <!-- Brand -->
+                <div class="flex items-center space-x-3 mb-8">
+                    <div class="w-10 h-10 rounded-xl bg-teal-500 flex items-center justify-center text-white font-bold text-lg shadow-sm">🎓</div>
+                    <div>
+                        <h1 class="font-bold text-slate-900 text-lg leading-tight">ExamIQ</h1>
+                        <p class="text-[10px] text-slate-400 font-medium">Intelligent Examination</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Links -->
+                <nav class="space-y-1">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2 px-3">Overview</p>
+                    <a href="{% url 'teacher_dashboard' %}" class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-medium text-xs transition">
+                        <span>📊</span><span>Dashboard</span>
+                    </a>
+                    
+                    <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-6 mb-2 px-3">Assessments</p>
+                    <a href="{% url 'teacher_dashboard' %}" class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-medium text-xs transition">
+                        <span>📖</span><span>Tests</span>
+                    </a>
+                    <a href="{% url 'teacher_dashboard' %}" class="flex items-center space-x-3 px-3 py-2.5 rounded-xl bg-teal-50 text-teal-700 font-bold text-xs transition">
+                        <span>🎯</span><span>Results</span>
+                    </a>
+                    <a href="{% url 'teacher_dashboard' %}" class="flex items-center space-x-3 px-3 py-2.5 rounded-xl text-slate-600 hover:bg-slate-100 font-medium text-xs transition">
+                        <span>👥</span><span>Students</span>
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Profile / Logout -->
+            <div class="border-t border-slate-100 pt-4">
+                <a href="{% url 'user_logout' %}" class="flex items-center space-x-2 text-slate-500 hover:text-slate-800 text-xs font-semibold px-2 py-1">
+                    <span>🚪</span><span>Sign out</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-8 overflow-y-auto">
+            
+            <!-- Header Bar -->
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <a href="{% url 'teacher_dashboard' %}" class="text-xs text-teal-600 hover:underline font-semibold flex items-center space-x-1 mb-1">
+                        <span>← Back to all results</span>
+                    </a>
+                    <div class="flex items-center space-x-3">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-teal-600 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100">{{ test.subject }}</span>
+                        <span class="text-xs text-slate-400 font-medium">{{ test.duration_minutes }} min · {{ total_marks }} marks · {{ stats.total_questions }} questions</span>
+                    </div>
+                    <h1 class="text-2xl font-black text-slate-900 mt-1">{{ test.title }}</h1>
+                </div>
+
+                <div class="flex items-center space-x-3">
+                    <button onclick="window.location.reload();" class="px-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition flex items-center space-x-1 shadow-sm">
+                        <span>🔄</span><span>Refresh</span>
+                    </button>
+                    <a href="{% url 'edit_test' test.id %}" class="px-4 py-2 bg-teal-600 text-white rounded-xl text-xs font-bold hover:bg-teal-700 transition shadow-sm">
+                        Manage Test / Students
+                    </a>
+                </div>
+            </div>
+
+            <!-- Metric Cards -->
+            <div class="grid grid-cols-4 gap-5 mb-8">
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
+                    <p class="text-[11px] font-semibold text-slate-400 mb-1">Submissions</p>
+                    <p class="text-2xl font-black text-slate-900">{{ stats.submitted }} <span class="text-xs font-medium text-slate-400">/ {{ stats.total }} enrolled</span></p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
+                    <p class="text-[11px] font-semibold text-slate-400 mb-1">Awaiting Review</p>
+                    <p class="text-2xl font-black text-amber-500">{{ stats.awaiting }}</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
+                    <p class="text-[11px] font-semibold text-slate-400 mb-1">Class Average</p>
+                    <p class="text-2xl font-black text-teal-600">{{ stats.average }}%</p>
+                </div>
+                <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm">
+                    <p class="text-[11px] font-semibold text-slate-400 mb-1">Flagged Sessions</p>
+                    <p class="text-2xl font-black text-rose-500">{{ stats.flagged }}</p>
+                </div>
+            </div>
+
+            <!-- Score Distribution Graph -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm mb-8">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Score Distribution</h2>
+                        <p class="text-xs text-slate-400">Number of candidate attempts by percentage bracket</p>
+                    </div>
+                    <span class="text-xs text-slate-400 font-medium">{{ stats.submitted }} completed attempts</span>
+                </div>
+
+                <!-- Histogram Graphic -->
+                <div class="h-40 flex items-end justify-between border-b border-slate-200 px-6 pb-2">
+                    {% for bucket in score_buckets %}
+                    <div class="flex flex-col items-center flex-1">
+                        <div class="w-12 bg-teal-500 rounded-t-md transition-all duration-300" style="height: {{ bucket.height }}px;" title="{{ bucket.count }} attempts"></div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="flex justify-between px-6 pt-2 text-[11px] font-medium text-slate-400">
+                    <span class="flex-1 text-center">0–20%</span>
+                    <span class="flex-1 text-center">21–40%</span>
+                    <span class="flex-1 text-center">41–60%</span>
+                    <span class="flex-1 text-center">61–80%</span>
+                    <span class="flex-1 text-center">81–100%</span>
+                </div>
+            </div>
+
+            <!-- Candidate Roster & Attempt Status Table -->
+            <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden mb-8">
+                <!-- Filter Tabs and Search -->
+                <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                    <div class="flex items-center space-x-2 text-xs font-semibold text-slate-500" id="filter-tabs">
+                        <button onclick="filterTable('all', this)" class="tab-btn px-3 py-1.5 rounded-lg bg-teal-50 text-teal-700 font-bold">All ({{ stats.total }})</button>
+                        <button onclick="filterTable('review', this)" class="tab-btn px-3 py-1.5 rounded-lg hover:bg-slate-100">Ready to review ({{ stats.awaiting }})</button>
+                        <button onclick="filterTable('finalised', this)" class="tab-btn px-3 py-1.5 rounded-lg hover:bg-slate-100">Finalised ({{ stats.finalised }})</button>
+                        <button onclick="filterTable('in_progress', this)" class="tab-btn px-3 py-1.5 rounded-lg hover:bg-slate-100">In progress ({{ stats.in_progress }})</button>
+                        <button onclick="filterTable('not_started', this)" class="tab-btn px-3 py-1.5 rounded-lg hover:bg-slate-100">Not started ({{ stats.not_started }})</button>
+                        <button onclick="filterTable('flagged', this)" class="tab-btn px-3 py-1.5 rounded-lg hover:bg-slate-100">Flagged ({{ stats.flagged }})</button>
+                    </div>
+                    <div>
+                        <input type="text" id="candidate-search" onkeyup="searchCandidates()" placeholder="🔍 Search candidate..." class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs w-56 focus:outline-none focus:border-teal-500">
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <table class="w-full text-left text-xs border-collapse" id="roster-table">
+                    <thead>
+                        <tr class="bg-slate-50/50 text-[10px] font-bold text-slate-400 uppercase border-b border-slate-100">
+                            <th class="py-3 px-6">STUDENT</th>
+                            <th class="py-3 px-6">ROLL / CLASS</th>
+                            <th class="py-3 px-6">TIME SPENT</th>
+                            <th class="py-3 px-6">SCORE</th>
+                            <th class="py-3 px-6">STATUS</th>
+                            <th class="py-3 px-6">SUSPICION</th>
+                            <th class="py-3 px-6 text-right">ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for r in rows %}
+                        <tr class="student-row hover:bg-slate-50/60 transition" 
+                            data-status="{% if r.label == 'Finalised' %}finalised{% elif r.label == 'Ready to review' %}review{% elif r.tone == 'live' %}in_progress{% else %}not_started{% endif %}"
+                            data-flagged="{{ r.flagged|yesno:'true,false' }}">
+                            
+                            <td class="py-4 px-6 font-bold text-slate-900 student-name">
+                                {{ r.a.student.full_name }}
+                                <p class="text-[10px] text-slate-400 font-normal student-email">{{ r.a.student.email }}</p>
+                            </td>
+                            <td class="py-4 px-6 text-slate-500 font-medium student-roll">{{ r.a.student.roll_number }}</td>
+                            <td class="py-4 px-6 text-slate-500 font-medium">{{ r.taken|default:"--" }}</td>
+                            <td class="py-4 px-6">
+                                {% if r.pct is not None %}
+                                <span class="font-bold text-slate-900">{{ r.a.score }}</span><span class="text-slate-400">/{{ total_marks }}</span>
+                                <p class="text-[10px] font-semibold text-teal-600">{{ r.pct }}%</p>
+                                {% else %}
+                                --
+                                {% endif %}
+                            </td>
+                            <td class="py-4 px-6">
+                                {% if r.label == 'Finalised' %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Finalised</span>
+                                {% elif r.label == 'Ready to review' %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">Ready to review</span>
+                                {% elif r.tone == 'live' %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">In progress</span>
+                                {% else %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Not started</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-4 px-6">
+                                {% if r.flagged %}
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 flex items-center space-x-1 w-fit">
+                                    <span>🛡️</span><span>{{ r.a.suspicion_score }}/100</span>
+                                </span>
+                                {% else %}
+                                <span class="text-slate-400">0/100</span>
+                                {% endif %}
+                            </td>
+                            <td class="py-4 px-6 text-right">
+                                <a href="{% url 'teacher_attempt' r.a.id %}" class="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] rounded-lg transition shadow-sm">
+                                    Review
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-400">No students assigned to this test yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Question Performance Insights Footer -->
+            <div class="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm">
+                <h3 class="text-sm font-bold text-slate-900 mb-4">Question Performance Insights</h3>
+                <div class="space-y-4 divide-y divide-slate-100">
+                    {% for q in question_insights %}
+                    <div class="pt-3 flex items-center justify-between text-xs">
+                        <div>
+                            <span class="font-bold text-slate-700">Q{{ forloop.counter }}</span>
+                            <span class="text-slate-400 ml-2">[{{ q.type_label }} · {{ q.marks }} marks]</span>
+                            <p class="font-medium text-slate-900 mt-1">{{ q.prompt }}</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-[11px] text-slate-400 uppercase font-semibold">ACCURACY</span>
+                            <p class="font-bold text-teal-600 text-sm">{{ q.accuracy }}%</p>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Interactive Filtering & Search Script -->
+    <script>
+        let currentFilter = 'all';
+
+        function filterTable(filter, element) {
+            currentFilter = filter;
+            
+            // Tab style updates
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn px-3 py-1.5 rounded-lg hover:bg-slate-100';
+            });
+            element.className = 'tab-btn px-3 py-1.5 rounded-lg bg-teal-50 text-teal-700 font-bold';
+
+            applyFilters();
+        }
+
+        function searchCandidates() {
+            applyFilters();
+        }
+
+        function applyFilters() {
+            const query = document.getElementById('candidate-search').value.toLowerCase();
+            const rows = document.querySelectorAll('.student-row');
+
+            rows.forEach(row => {
+                const status = row.getAttribute('data-status');
+                const isFlagged = row.getAttribute('data-flagged') === 'true';
+                
+                const name = row.querySelector('.student-name').innerText.toLowerCase();
+                const email = row.querySelector('.student-email').innerText.toLowerCase();
+                const roll = row.querySelector('.student-roll').innerText.toLowerCase();
+
+                const matchesSearch = name.includes(query) || email.includes(query) || roll.includes(query);
+                
+                let matchesStatus = false;
+                if (currentFilter === 'all') matchesStatus = true;
+                else if (currentFilter === 'flagged') matchesStatus = isFlagged;
+                else matchesStatus = (status === currentFilter);
+
+                if (matchesSearch && matchesStatus) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+    </script>
+</body>
+</html>

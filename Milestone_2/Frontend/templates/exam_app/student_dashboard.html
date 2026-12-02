@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard - ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <!-- Top Navigation Bar -->
+    <nav class="bg-white border-b border-slate-200 px-8 py-4 flex items-center justify-between shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold">🎓</div>
+            <span class="font-bold text-xl text-slate-900">ExamAI</span>
+            <span class="px-2.5 py-0.5 text-xs font-semibold bg-indigo-100 text-indigo-800 rounded-full">Student Portal</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div class="text-right">
+                <p class="text-sm font-bold text-slate-900">{{ student.full_name }}</p>
+                <p class="text-xs text-slate-500">Class {{ student.class_year }} · Roll {{ student.roll_number }}</p>
+            </div>
+            <a href="{% url 'user_logout' %}" class="px-4 py-2 text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-xl transition">Logout</a>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto py-10 px-8">
+        <!-- Dashboard Header & Practice Link -->
+        <div class="mb-8 flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-extrabold text-slate-900">Welcome back, {{ student.first_name }}! 👋</h1>
+                <p class="text-sm text-slate-500 mt-1">Class: {{ student.class_year }} | Roll No: {{ student.roll_number }}</p>
+            </div>
+            <a href="{% url 'student_practice' %}" class="px-6 py-3 bg-indigo-600 text-white font-bold text-sm rounded-2xl shadow-md hover:bg-indigo-700 transition flex items-center space-x-2">
+                <span>✨ Go to Practice Portal</span>
+            </a>
+        </div>
+
+        <!-- Real-Time Metrics Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Assigned Tests</p>
+                <p class="text-4xl font-extrabold text-slate-900">{{ assigned_tests_count }}</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Completed Tests</p>
+                <p class="text-4xl font-extrabold text-indigo-600">{{ completed_tests_count }}</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">AI Practice Sets</p>
+                <p class="text-4xl font-extrabold text-purple-600">{{ ai_sets_count }}</p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Avg Performance</p>
+                <p class="text-4xl font-extrabold text-emerald-600">{{ average_score }}%</p>
+            </div>
+        </div>
+
+        <!-- Your Active Examinations Section -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-xl font-bold text-slate-900">Your Active Examinations</h2>
+                <span class="text-xs font-semibold text-indigo-600">Updated today</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {% for item in assigned_assignments %}
+                <div class="bg-slate-50/60 p-5 rounded-2xl border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800 uppercase">UPCOMING</span>
+                        <h3 class="text-lg font-bold text-slate-900 mt-2">{{ item.test.title }}</h3>
+                        <p class="text-xs text-slate-500 mt-1">Duration: {{ item.test.duration_minutes }} mins</p>
+                    </div>
+                    <!-- FIXED LINE 74: Changed 'take_test' to 'test_detail' -->
+                    <a href="{% url 'test_detail' item.id %}" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl transition shadow-sm">
+                        Start Test
+                    </a>
+                </div>
+                {% empty %}
+                <div class="col-span-2 text-center py-8 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                    <p class="text-sm font-semibold text-slate-600 mb-1">No assigned tests pending right now.</p>
+                    <p class="text-xs text-slate-400 mb-4">You can generate unlimited custom AI practice tests anytime.</p>
+                    <a href="{% url 'student_practice' %}" class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl transition inline-block">
+                        Practice Now →
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</body>
+</html>

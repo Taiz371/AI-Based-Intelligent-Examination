@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ test.title }} - Results - ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50/70 text-slate-800 flex flex-col min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200/80 px-8 py-3.5 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-sm">🎓</div>
+            <span class="font-bold text-xl text-slate-900 tracking-tight">ExamAI</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div class="w-8 h-8 rounded-full bg-purple-600 text-white font-bold text-xs flex items-center justify-center uppercase">
+                {{ assignment.student.initials|default:"TS" }}
+            </div>
+            <div class="text-left leading-tight hidden md:block">
+                <p class="text-xs font-bold text-slate-900">{{ assignment.student.full_name|default:"test student" }}</p>
+                <p class="text-[10px] text-slate-400">Student</p>
+            </div>
+            <a href="{% url 'user_logout' %}" class="text-xs text-slate-500 hover:text-slate-700 ml-2">Logout</a>
+        </div>
+    </header>
+
+    <div class="flex flex-1">
+        <!-- Sidebar Navigation -->
+        {% include 'exam_app/sidebar.html' %}
+
+        <!-- Main Results Content -->
+        <main class="flex-1 p-8 overflow-y-auto">
+            <div class="max-w-6xl mx-auto space-y-6">
+
+                <!-- Header Hero Banner -->
+                <div class="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6">
+                    <div class="flex items-center space-x-6">
+                        <!-- Score Donut Circle -->
+                        <div class="w-24 h-24 rounded-full border-4 border-slate-100 flex flex-col items-center justify-center text-center bg-slate-50/50">
+                            <span class="text-2xl font-extrabold text-slate-900">{{ score_percentage }}%</span>
+                            <span class="text-[10px] font-semibold text-slate-400">
+                                {% if score_percentage >= 80 %}Excellent{% elif score_percentage >= 50 %}Good job{% else %}Needs work{% endif %}
+                            </span>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center space-x-2 mb-1">
+                                <span class="text-[10px] font-bold text-indigo-600 uppercase tracking-wider">{{ test.subject|default:"COMPUTER SCIENCE" }}</span>
+                                <span class="text-[10px] px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full font-bold">✨ Practice</span>
+                            </div>
+                            <h1 class="text-2xl font-extrabold text-slate-900">{{ test.title }}</h1>
+                            <p class="text-xs text-slate-400 mt-1">Submitted {{ assignment.assigned_at|date:"d M Y, g:i A" }}</p>
+                            <p class="text-xl font-extrabold text-slate-900 mt-2">{{ assignment.score|floatformat:0 }} <span class="text-slate-400 text-base font-normal">/ {{ total_marks }}</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Stat Counters -->
+                    <div class="flex items-center space-x-6">
+                        <div class="text-center bg-slate-50 p-3 rounded-2xl w-20 border border-slate-100">
+                            <div class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-xs mb-1">✓</div>
+                            <p class="text-lg font-bold text-slate-900">{{ correct_count }}</p>
+                            <p class="text-[10px] text-slate-400">Correct</p>
+                        </div>
+                        <div class="text-center bg-slate-50 p-3 rounded-2xl w-20 border border-slate-100">
+                            <div class="w-6 h-6 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xs mb-1">✕</div>
+                            <p class="text-lg font-bold text-slate-900">{{ wrong_count }}</p>
+                            <p class="text-[10px] text-slate-400">Wrong</p>
+                        </div>
+                        <div class="text-center bg-slate-50 p-3 rounded-2xl w-20 border border-slate-100">
+                            <div class="w-6 h-6 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center mx-auto text-xs mb-1">⊖</div>
+                            <p class="text-lg font-bold text-slate-900">{{ skipped_count }}</p>
+                            <p class="text-[10px] text-slate-400">Skipped</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Layout Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                    <!-- Left Column: Question Breakdown -->
+                    <div class="lg:col-span-2 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-base font-bold text-slate-900">Question breakdown</h2>
+                            
+                            <!-- Interactive Filter Chips -->
+                            <div class="flex space-x-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+                                <button onclick="filterQuestions('all', this)" class="filter-btn px-3 py-1 bg-white text-slate-900 rounded-lg shadow-sm">All</button>
+                                <button onclick="filterQuestions('correct', this)" class="filter-btn px-3 py-1 text-slate-500 hover:text-slate-900">Correct</button>
+                                <button onclick="filterQuestions('lost', this)" class="filter-btn px-3 py-1 text-slate-500 hover:text-slate-900">Lost marks</button>
+                                <button onclick="filterQuestions('skipped', this)" class="filter-btn px-3 py-1 text-slate-500 hover:text-slate-900">Skipped</button>
+                            </div>
+                        </div>
+
+                        {% for item in question_details %}
+                        <div class="question-card bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm space-y-3" 
+                             data-status="{{ item.status }}">
+                            
+                            <div class="flex items-center justify-between">
+                                <div class="flex items-center space-x-2">
+                                    <span class="text-xs font-bold w-6 h-6 rounded-lg bg-slate-100 flex items-center justify-center text-slate-700">{{ forloop.counter }}</span>
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-md">Multiple choice</span>
+                                    
+                                    {% if item.status == 'correct' %}
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md flex items-center space-x-1">
+                                        <span>✓ Correct</span>
+                                    </span>
+                                    {% elif item.status == 'wrong' %}
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 bg-rose-100 text-rose-800 rounded-md flex items-center space-x-1">
+                                        <span>✕ Incorrect</span>
+                                    </span>
+                                    {% else %}
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 bg-slate-100 text-slate-500 rounded-md flex items-center space-x-1">
+                                        <span>⊖ Not answered</span>
+                                    </span>
+                                    {% endif %}
+                                </div>
+                                <span class="text-xs font-bold text-slate-700">{{ item.earned_marks|floatformat:0 }} / {{ item.question.marks|floatformat:0 }}</span>
+                            </div>
+
+                            <p class="text-xs font-bold text-slate-900">{{ item.question.prompt }}</p>
+
+                            {% if item.question.type == 'MULTIPLE_CHOICE' %}
+                            <div class="space-y-1.5">
+                                {% for opt in item.question.options.all %}
+                                <div class="p-2.5 rounded-xl border text-xs flex items-center justify-between 
+                                    {% if opt.is_correct %}
+                                        border-emerald-500 bg-emerald-50/40 text-emerald-900 font-semibold
+                                    {% elif opt.id|stringformat:'s' == item.selected_id %}
+                                        border-rose-300 bg-rose-50 text-rose-900 font-medium
+                                    {% else %}
+                                        border-slate-200 text-slate-600
+                                    {% endif %}">
+                                    <span>{{ opt.text }}</span>
+                                    {% if opt.is_correct %}
+                                    <span class="text-emerald-600 font-bold text-xs">✓ Correct Answer</span>
+                                    {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+
+                            {% if item.question.explanation %}
+                            <div class="p-3 bg-amber-50/60 border border-amber-100 rounded-xl text-xs text-amber-900">
+                                <p class="font-bold mb-0.5">💡 Explanation</p>
+                                <p class="text-slate-600 text-[11px]">{{ item.question.explanation }}</p>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <!-- Right Side Cards -->
+                    <div class="space-y-6">
+                        <!-- Retake Box -->
+                        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 text-center shadow-sm">
+                            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto text-lg mb-3">🤖</div>
+                            <p class="text-xs text-slate-500 mb-4">Practice makes perfect. Try the same set again, or generate a new one.</p>
+                            <a href="{% url 'take_test' assignment.id %}" class="block w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition mb-2">🔄 Retake this set</a>
+                            <a href="{% url 'student_practice' %}" class="block w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">New practice test</a>
+                        </div>
+
+                        <!-- Score Split Box -->
+                        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm">
+                            <h3 class="text-sm font-bold text-slate-900 mb-3">Score split</h3>
+                            <div class="space-y-2 text-xs">
+                                <div class="flex justify-between py-1 border-b border-slate-100 text-slate-600">
+                                    <span>Objective</span>
+                                    <span class="font-bold text-slate-900">{{ objective_earned }} / {{ objective_total }}</span>
+                                </div>
+                                <div class="flex justify-between py-1 border-b border-slate-100 text-slate-600">
+                                    <span>Written</span>
+                                    <span class="font-bold text-slate-900">{{ written_earned }} / {{ written_total }}</span>
+                                </div>
+                                <div class="flex justify-between pt-2 text-sm font-extrabold text-slate-900">
+                                    <span>Total</span>
+                                    <span>{{ assignment.score|floatformat:0 }} / {{ total_marks }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Filter JavaScript -->
+    <script>
+        function filterQuestions(type, btn) {
+            document.querySelectorAll('.filter-btn').forEach(b => {
+                b.className = 'filter-btn px-3 py-1 text-slate-500 hover:text-slate-900';
+            });
+            btn.className = 'filter-btn px-3 py-1 bg-white text-slate-900 rounded-lg shadow-sm';
+
+            const cards = document.querySelectorAll('.question-card');
+            cards.forEach(card => {
+                const status = card.getAttribute('data-status');
+                if (type === 'all') {
+                    card.style.display = 'block';
+                } else if (type === 'correct' && status === 'correct') {
+                    card.style.display = 'block';
+                } else if (type === 'lost' && (status === 'wrong' || status === 'skipped')) {
+                    card.style.display = 'block';
+                } else if (type === 'skipped' && status === 'skipped') {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+    </script>
+</body>
+</html>

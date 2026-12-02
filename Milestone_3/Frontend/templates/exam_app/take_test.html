@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ test.title }} - ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+    <!-- Tesseract.js OCR for real-time image-to-text extraction -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 flex flex-col min-h-screen">
+
+    <!-- Top Header Bar -->
+    <header class="bg-white border-b border-slate-200/80 px-8 py-3.5 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-sm">🎓</div>
+            <div>
+                <span class="font-bold text-lg text-slate-900 tracking-tight">ExamAI</span>
+                <div class="flex items-center space-x-2 text-[11px] text-slate-400">
+                    <span class="font-medium text-slate-700">{{ test.title }}</span>
+                    <span>·</span>
+                    <span class="text-emerald-600 flex items-center space-x-1 font-semibold">
+                        <span>✓</span>
+                        <span>AI Proctoring Active</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-4">
+            {% if test.duration_minutes > 0 %}
+            <div class="flex items-center space-x-1.5 bg-slate-100/80 px-3 py-1.5 rounded-xl border border-slate-200/60 text-xs font-bold text-slate-700">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <span id="timerDisplay">--:--</span>
+            </div>
+            {% endif %}
+
+            <button type="button" onclick="document.getElementById('testForm').submit();" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center space-x-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                <span>Submit</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 p-8 max-w-7xl mx-auto w-full gap-8">
+        
+        <!-- Left Sidebar: AI Proctoring Feed & Question Palette -->
+        <aside class="w-64 flex-shrink-0 space-y-4">
+            <!-- MediaPipe AI Live Feed -->
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-bold text-slate-900">🟢 Monitoring</span>
+                    <span id="proctorStateText" class="text-[10px] font-semibold text-emerald-600">Normal</span>
+                </div>
+                <div class="relative bg-black rounded-xl overflow-hidden h-36">
+                    <video id="proctorWebcam" class="w-full h-full object-cover" autoplay playsinline muted></video>
+                </div>
+                <p class="text-[10px] text-slate-400 mt-2 text-center">Analysed on your device only — no video is uploaded.</p>
+            </div>
+
+            <!-- Questions Palette -->
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-sm sticky top-24">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-xs font-bold text-slate-900">Questions</h2>
+                    <span id="answeredCount" class="text-[11px] font-semibold text-slate-400">0/{{ questions|length }} answered</span>
+                </div>
+
+                <div class="grid grid-cols-5 gap-2 mb-6">
+                    {% for q in questions %}
+                    <button type="button" 
+                            id="palette-btn-{{ forloop.counter0 }}"
+                            onclick="goToQuestion({{ forloop.counter0 }})" 
+                            class="palette-btn w-9 h-9 rounded-xl border border-slate-200 text-xs font-bold flex items-center justify-center transition text-slate-600 hover:bg-slate-50">
+                        {{ forloop.counter }}
+                    </button>
+                    {% endfor %}
+                </div>
+
+                <div class="space-y-2 pt-4 border-t border-slate-100 text-[11px]">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                        <span class="text-slate-500 font-medium">Answered</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        <span class="text-slate-500 font-medium">Flagged</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
+                        <span class="text-slate-500 font-medium">Not yet</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Question Viewer -->
+        <main class="flex-1 flex flex-col justify-between space-y-6">
+            <form id="testForm" method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                {% for q in questions %}
+                <div id="question-card-{{ forloop.counter0 }}" class="question-slide bg-white border border-slate-200/80 rounded-2xl p-8 shadow-sm {% if not forloop.first %}hidden{% endif %}">
+                    
+                    <div class="flex items-center justify-between mb-6">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-xs font-bold text-slate-400">Question {{ forloop.counter }} of {{ questions|length }}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded-md">
+                                {% if q.type == 'SHORT_ANSWER' %}Short answer{% else %}Multiple choice{% endif %}
+                            </span>
+                            <span class="text-xs text-slate-400 font-medium">{{ q.marks|floatformat:0 }} marks</span>
+                        </div>
+
+                        <button type="button" onclick="toggleFlag({{ forloop.counter0 }})" class="text-xs font-semibold text-slate-400 hover:text-amber-500 flex items-center space-x-1.5 transition">
+                            <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"><path d="M3 6a1 1 0 011-1h12.586a1 1 0 01.707 1.707L15.414 8.5l1.879 1.793a1 1 0 01-.707 1.707H4V17a1 1 0 11-2 0V6z"></path></svg>
+                            <span>Flag for review</span>
+                        </button>
+                    </div>
+
+                    <h1 class="text-base font-bold text-slate-900 mb-6 leading-relaxed">{{ q.prompt }}</h1>
+
+                    {% if q.type == 'MULTIPLE_CHOICE' %}
+                    <div class="space-y-3">
+                        {% for opt in q.options.all %}
+                        <label class="option-label flex items-center space-x-3 p-4 rounded-xl border border-slate-200/80 cursor-pointer hover:bg-slate-50/80 transition">
+                            <input type="radio" 
+                                   name="question_{{ q.id }}" 
+                                   value="{{ opt.id }}" 
+                                   onchange="markAnswered({{ forloop.parentloop.counter0 }})"
+                                   class="w-4 h-4 text-indigo-600 border-slate-300 focus:ring-indigo-500">
+                            <span class="text-xs font-medium text-slate-700">{{ opt.text }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+
+                    {% else %}
+                    <!-- Short Answer Inputs (Upload photo & Take photo) -->
+                    <div class="space-y-4">
+                        <div class="p-4 bg-slate-50/70 border border-slate-200/80 rounded-xl flex items-center justify-between text-xs text-slate-500">
+                            <div class="flex items-center space-x-2">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                                <span>Wrote it on paper? Add a photo and we'll type it out for you.</span>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <!-- Upload Photo Input -->
+                                <label class="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg font-semibold text-slate-700 cursor-pointer shadow-sm transition flex items-center space-x-1.5">
+                                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                                    <span>Upload photo</span>
+                                    <input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event, {{ forloop.counter0 }})">
+                                </label>
+
+                                <!-- Live Camera Trigger Button -->
+                                <button type="button" onclick="openWebcamModal({{ forloop.counter0 }})" class="px-3 py-1.5 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg font-semibold text-slate-700 shadow-sm transition flex items-center space-x-1.5">
+                                    <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                    <span>Take photo</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <textarea name="question_{{ q.id }}" 
+                                  id="textarea-{{ forloop.counter0 }}"
+                                  rows="5" 
+                                  placeholder="Write your answer in a few sentences... or add a photo above." 
+                                  oninput="updateWordCount({{ forloop.counter0 }}); markAnswered({{ forloop.counter0 }});"
+                                  class="w-full border border-slate-200 rounded-xl p-4 text-xs bg-slate-50/30 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                        
+                        <div class="flex justify-between items-center text-[11px] text-slate-400">
+                            <span>Short answer</span>
+                            <span id="wordcount-{{ forloop.counter0 }}">0 words</span>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                </div>
+                {% endfor %}
+            </form>
+
+            <div class="flex items-center justify-between pt-4">
+                <button type="button" id="prevBtn" onclick="navigate(-1)" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition shadow-sm flex items-center space-x-1">
+                    <span>← Previous</span>
+                </button>
+                <p class="text-[11px] text-slate-400 hidden md:block">Tip: use ← → keys to move between questions</p>
+                <button type="button" id="nextBtn" onclick="navigate(1)" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition shadow-sm flex items-center space-x-1">
+                    <span>Next →</span>
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <!-- Live Webcam Capture Modal -->
+    <div id="cameraModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-xl text-center">
+            <h3 class="text-sm font-bold text-slate-900">Take Answer Photo</h3>
+            <div class="relative bg-black rounded-xl overflow-hidden h-64 flex items-center justify-center">
+                <video id="webcamVideo" autoplay playsinline class="w-full h-full object-cover"></video>
+                <canvas id="photoCanvas" class="hidden"></canvas>
+            </div>
+            <div class="flex space-x-3 justify-end">
+                <button type="button" onclick="closeCameraModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl">Cancel</button>
+                <button type="button" onclick="captureWebcamPhoto()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shadow-sm">📸 Snap Photo</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Proctor Warning Overlay Modal -->
+    <div id="proctorWarningModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full space-y-4 shadow-xl text-center">
+            <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center text-amber-600 mx-auto font-bold text-lg">🛡️</div>
+            <h3 class="text-base font-bold text-slate-900">Proctoring Warning</h3>
+            <p id="proctorWarningMessage" class="text-xs text-slate-500">The exam window lost focus. Further events are recorded for your teacher to review.</p>
+            <button type="button" onclick="document.getElementById('proctorWarningModal').classList.add('hidden');" class="w-full py-2.5 bg-indigo-600 text-white font-bold text-xs rounded-xl">I understand</button>
+        </div>
+    </div>
+
+    <script>
+        const assignmentId = "{{ assignment.id }}";
+        let currentIndex = 0;
+        let activeQuestionIndex = 0;
+        let answerWebcamStream = null;
+
+        const totalQuestions = {{ questions|length }};
+        const answeredState = new Array(totalQuestions).fill(false);
+        const flaggedState = new Array(totalQuestions).fill(false);
+
+        let noFaceStartTime = null;
+        let lookingAwayStartTime = null;
+        let lastLoggedTime = {};
+
+        // --- Real-time Tesseract OCR Engine ---
+        function processOCR(imageSource, targetIndex) {
+            const textarea = document.getElementById(`textarea-${targetIndex}`);
+            if (!textarea) return;
+
+            textarea.value = "⏳ Extracting handwritten/typed text from image...";
+
+            Tesseract.recognize(
+                imageSource,
+                'eng',
+                { logger: m => console.log(m) }
+            ).then(({ data: { text } }) => {
+                textarea.value = text.trim() || "[No readable text found in image]";
+                updateWordCount(targetIndex);
+                markAnswered(targetIndex);
+            }).catch(err => {
+                console.error("OCR Error:", err);
+                textarea.value = "[Error extracting text from image. Please type your answer manually.]";
+            });
+        }
+
+        // --- Proctor Telemetry API Handler ---
+        function sendProctorTelemetry(eventType, description, weight) {
+            const now = Date.now();
+            if (lastLoggedTime[eventType] && (now - lastLoggedTime[eventType]) < 5000) return;
+            lastLoggedTime[eventType] = now;
+
+            fetch(`/api/log-proctoring-event/${assignmentId}/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    event_type: eventType,
+                    description: description,
+                    weight: weight,
+                    timestamp: new Date().toLocaleTimeString()
+                })
+            });
+        }
+
+        function triggerProctorWarning(msg) {
+            document.getElementById('proctorWarningMessage').innerText = msg;
+            document.getElementById('proctorWarningModal').classList.remove('hidden');
+        }
+
+        // --- MediaPipe FaceMesh Proctor Engine ---
+        const videoElement = document.getElementById('proctorWebcam');
+        const faceMesh = new FaceMesh({
+            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
+        });
+
+        faceMesh.setOptions({ maxNumFaces: 3, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+
+        faceMesh.onResults((results) => {
+            const stateText = document.getElementById('proctorStateText');
+
+            if (!results.multiFaceLandmarks || results.multiFaceLandmarks.length === 0) {
+                if (!noFaceStartTime) noFaceStartTime = Date.now();
+                if (Date.now() - noFaceStartTime > 3000) {
+                    stateText.innerText = "No Face";
+                    stateText.className = "text-[10px] font-semibold text-rose-600";
+                    sendProctorTelemetry('NO_FACE', 'Student face absent for >3 seconds', 15);
+                    triggerProctorWarning('No face detected in camera view!');
+                }
+                return;
+            } else { noFaceStartTime = null; }
+
+            if (results.multiFaceLandmarks.length > 1) {
+                stateText.innerText = "Multiple Faces";
+                stateText.className = "text-[10px] font-semibold text-amber-600";
+                sendProctorTelemetry('MULTIPLE_FACES', `Multiple faces detected (${results.multiFaceLandmarks.length})`, 20);
+                triggerProctorWarning('Multiple faces detected in frame!');
+                return;
+            }
+
+            const landmarks = results.multiFaceLandmarks[0];
+            const noseTip = landmarks[1];
+            const leftCheek = landmarks[234];
+            const rightCheek = landmarks[454];
+
+            const faceWidth = Math.abs(rightCheek.x - leftCheek.x);
+            const nosePosRatio = (noseTip.x - leftCheek.x) / faceWidth;
+
+            if (nosePosRatio < 0.35 || nosePosRatio > 0.65) {
+                if (!lookingAwayStartTime) lookingAwayStartTime = Date.now();
+                if (Date.now() - lookingAwayStartTime > 2500) {
+                    stateText.innerText = "Looking Away";
+                    stateText.className = "text-[10px] font-semibold text-amber-600";
+                    sendProctorTelemetry('LOOKING_AWAY', 'Looking away from screen', 10);
+                }
+            } else {
+                lookingAwayStartTime = null;
+                stateText.innerText = "Normal";
+                stateText.className = "text-[10px] font-semibold text-emerald-600";
+            }
+        });
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => { await faceMesh.send({ image: videoElement }); },
+            width: 320,
+            height: 240
+        });
+        camera.start();
+
+        // --- Tab Switch & Blur Detectors ---
+        window.addEventListener('blur', () => {
+            sendProctorTelemetry('TAB_SWITCH', 'Window lost focus / tab switched', 8);
+            triggerProctorWarning('The exam window lost focus. Leaving this tab is logged.');
+        });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                sendProctorTelemetry('TAB_SWITCH', 'Student switched browser tab', 10);
+            }
+        });
+
+        // --- Navigation Engine ---
+        function updateView() {
+            document.querySelectorAll('.question-slide').forEach((card, idx) => {
+                card.classList.toggle('hidden', idx !== currentIndex);
+            });
+
+            for (let i = 0; i < totalQuestions; i++) {
+                const btn = document.getElementById(`palette-btn-${i}`);
+                if (i === currentIndex) {
+                    btn.className = 'palette-btn w-9 h-9 rounded-xl border-2 border-indigo-600 font-bold text-xs flex items-center justify-center transition bg-indigo-50 text-indigo-700';
+                } else if (answeredState[i]) {
+                    btn.className = 'palette-btn w-9 h-9 rounded-xl border border-indigo-600 bg-indigo-600 font-bold text-xs flex items-center justify-center transition text-white';
+                } else if (flaggedState[i]) {
+                    btn.className = 'palette-btn w-9 h-9 rounded-xl border border-amber-400 bg-amber-400 font-bold text-xs flex items-center justify-center transition text-white';
+                } else {
+                    btn.className = 'palette-btn w-9 h-9 rounded-xl border border-slate-200 font-bold text-xs flex items-center justify-center transition text-slate-600 hover:bg-slate-50';
+                }
+            }
+
+            document.getElementById('prevBtn').disabled = currentIndex === 0;
+            document.getElementById('prevBtn').style.opacity = currentIndex === 0 ? '0.5' : '1';
+
+            if (currentIndex === totalQuestions - 1) {
+                document.getElementById('nextBtn').innerText = 'Submit Test';
+                document.getElementById('nextBtn').onclick = () => document.getElementById('testForm').submit();
+            } else {
+                document.getElementById('nextBtn').innerText = 'Next →';
+                document.getElementById('nextBtn').onclick = () => navigate(1);
+            }
+
+            const count = answeredState.filter(Boolean).length;
+            document.getElementById('answeredCount').innerText = `${count}/${totalQuestions} answered`;
+        }
+
+        function navigate(direction) {
+            if (currentIndex + direction >= 0 && currentIndex + direction < totalQuestions) {
+                currentIndex += direction;
+                updateView();
+            }
+        }
+
+        function goToQuestion(index) { currentIndex = index; updateView(); }
+        function markAnswered(index) { answeredState[index] = true; updateView(); }
+        function toggleFlag(index) { flaggedState[index] = !flaggedState[index]; updateView(); }
+
+        // --- Live Answer Photo Handlers ---
+        async function openWebcamModal(index) {
+            activeQuestionIndex = index;
+            const modal = document.getElementById('cameraModal');
+            const video = document.getElementById('webcamVideo');
+
+            try {
+                answerWebcamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                video.srcObject = answerWebcamStream;
+                modal.classList.remove('hidden');
+            } catch (err) {
+                alert('Could not access webcam. Please ensure camera permissions are allowed in your browser.');
+            }
+        }
+
+        function closeCameraModal() {
+            const modal = document.getElementById('cameraModal');
+            if (answerWebcamStream) {
+                answerWebcamStream.getTracks().forEach(track => track.stop());
+            }
+            modal.classList.add('hidden');
+        }
+
+        function captureWebcamPhoto() {
+            const video = document.getElementById('webcamVideo');
+            const canvas = document.getElementById('photoCanvas');
+            const context = canvas.getContext('2d');
+
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const imageDataUrl = canvas.toDataURL('image/png');
+            processOCR(imageDataUrl, activeQuestionIndex);
+
+            closeCameraModal();
+        }
+
+        function handleImageUpload(event, index) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    processOCR(e.target.result, index);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function updateWordCount(index) {
+            const textarea = document.getElementById(`textarea-${index}`);
+            if (textarea) {
+                const text = textarea.value.trim();
+                const wordCount = text ? text.split(/\s+/).length : 0;
+                document.getElementById(`wordcount-${index}`).innerText = `${wordCount} words`;
+            }
+        }
+
+        // --- Countdown Timer Script ---
+        {% if test.duration_minutes > 0 %}
+        let timeInSeconds = {{ test.duration_minutes }} * 60;
+        const display = document.getElementById('timerDisplay');
+
+        const timerInterval = setInterval(() => {
+            const minutes = Math.floor(timeInSeconds / 60);
+            const seconds = timeInSeconds % 60;
+
+            if (display) {
+                display.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            }
+
+            if (timeInSeconds <= 0) {
+                clearInterval(timerInterval);
+                alert("Time is up! Submitting test automatically.");
+                document.getElementById('testForm').submit();
+            }
+            timeInSeconds--;
+        }, 1000);
+        {% endif %}
+
+        // --- Keyboard Arrow Shortcuts ---
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'INPUT') {
+                if (e.key === 'ArrowLeft') navigate(-1);
+                if (e.key === 'ArrowRight') navigate(1);
+            }
+        });
+
+        // Initialize view
+        updateView();
+    </script>
+</body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Practice - ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50/70 text-slate-800 flex flex-col min-h-screen">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-white border-b border-slate-200/80 px-8 py-3.5 flex items-center justify-between sticky top-0 z-20">
+        <div class="flex items-center space-x-3">
+            <div class="w-8 h-8 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-base shadow-sm">🎓</div>
+            <span class="font-bold text-xl text-slate-900 tracking-tight">ExamAI</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <button type="button" class="text-slate-400 hover:text-slate-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            </button>
+            <div class="w-8 h-8 rounded-full bg-purple-600 text-white font-bold text-xs flex items-center justify-center uppercase">
+                {{ student.initials|default:"TS" }}
+            </div>
+            <div class="text-left leading-tight hidden md:block">
+                <p class="text-xs font-bold text-slate-900">{{ student.full_name|default:"test student" }}</p>
+                <p class="text-[10px] text-slate-400">Student</p>
+            </div>
+            <a href="{% url 'user_logout' %}" class="text-xs text-slate-500 hover:text-slate-700 ml-2">Logout</a>
+        </div>
+    </header>
+
+    <div class="flex flex-1">
+        <!-- Sidebar Navigation -->
+        <aside class="w-60 bg-white border-r border-slate-200/80 p-5 flex flex-col justify-between flex-shrink-0">
+            <div>
+                <!-- OVERVIEW Group -->
+                <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 mb-2">OVERVIEW</p>
+                <nav class="space-y-1 mb-6">
+                    <a href="{% url 'student_dashboard' %}" class="flex items-center space-x-3 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 rounded-xl transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                        <span>Dashboard</span>
+                    </a>
+                </nav>
+
+                <!-- LEARNING Group -->
+                <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 mb-2">LEARNING</p>
+                <nav class="space-y-1">
+                    <a href="{% url 'student_my_tests' %}" class="flex items-center space-x-3 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 rounded-xl transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        <span>My Tests</span>
+                    </a>
+                    <a href="{% url 'student_practice' %}" class="flex items-center space-x-3 px-3 py-2 text-xs font-bold text-indigo-600 bg-indigo-50/70 rounded-xl transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        <span>Practice</span>
+                    </a>
+                    <a href="{% url 'student_results' %}" class="flex items-center space-x-3 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 rounded-xl transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                        <span>Results</span>
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Footer Badge -->
+            <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
+                <p class="text-xs font-bold text-slate-900">Student portal</p>
+                <p class="text-[10px] text-slate-400">Practice with AI-generated tests anytime.</p>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="flex-1 p-8 overflow-y-auto">
+            <div class="max-w-6xl mx-auto">
+                <p class="text-[10px] font-extrabold text-indigo-600 uppercase tracking-widest mb-1">PRACTICE</p>
+                <h1 class="text-3xl font-extrabold text-slate-900 mb-1">Practise anything, anytime</h1>
+                <p class="text-xs text-slate-500 mb-8">Generate a fresh AI test on any topic. Practice tests are graded instantly and never shared with teachers.</p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Practice Generator Card -->
+                    <div class="lg:col-span-2 bg-white border border-slate-200/80 rounded-2xl p-6 shadow-sm">
+                        <div class="flex items-center space-x-2 mb-1">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold">✨</span>
+                            <h2 class="text-base font-bold text-slate-900">New practice test</h2>
+                        </div>
+                        <p class="text-[11px] text-slate-400 mb-5">Powered by ChatGPT with Gemini as backup.</p>
+
+                        <form method="POST">
+                            {% csrf_token %}
+                            <div class="grid grid-cols-2 gap-4 mb-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Subject</label>
+                                    <input type="text" id="subjectInput" name="subject" placeholder="e.g. Physics" required class="w-full border border-slate-200 rounded-xl p-2.5 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Topic</label>
+                                    <input type="text" id="topicInput" name="topic" placeholder="e.g. Kinematics" required class="w-full border border-slate-200 rounded-xl p-2.5 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                </div>
+                            </div>
+
+                            <!-- Suggestion Tags -->
+                            <div class="flex flex-wrap gap-2 mb-6">
+                                <button type="button" onclick="setTopic('Computer Science', 'Binary search trees')" class="px-2.5 py-1 text-[11px] font-medium bg-slate-100/80 hover:bg-slate-200/80 text-slate-600 rounded-lg transition">Binary search trees</button>
+                                <button type="button" onclick="setTopic('Physics', 'Newton\'s laws of motion')" class="px-2.5 py-1 text-[11px] font-medium bg-slate-100/80 hover:bg-slate-200/80 text-slate-600 rounded-lg transition">Newton's laws of motion</button>
+                                <button type="button" onclick="setTopic('Mathematics', 'Quadratic equations')" class="px-2.5 py-1 text-[11px] font-medium bg-slate-100/80 hover:bg-slate-200/80 text-slate-600 rounded-lg transition">Quadratic equations</button>
+                                <button type="button" onclick="setTopic('Biology', 'Photosynthesis')" class="px-2.5 py-1 text-[11px] font-medium bg-slate-100/80 hover:bg-slate-200/80 text-slate-600 rounded-lg transition">Photosynthesis</button>
+                                <button type="button" onclick="setTopic('Chemistry', 'Periodic table trends')" class="px-2.5 py-1 text-[11px] font-medium bg-slate-100/80 hover:bg-slate-200/80 text-slate-600 rounded-lg transition">Periodic table trends</button>
+                            </div>
+
+                            <!-- Difficulty -->
+                            <div class="mb-6">
+                                <label class="block text-[11px] font-bold text-slate-700 mb-2">Difficulty</label>
+                                <input type="hidden" name="difficulty" id="difficultyInput" value="Medium">
+
+                                <div class="grid grid-cols-3 gap-3">
+                                    <button type="button" onclick="selectDifficulty('Easy', this)" class="difficulty-btn py-2 border rounded-xl text-xs font-semibold text-slate-600 border-slate-200 hover:bg-slate-50 transition">Easy</button>
+                                    <button type="button" onclick="selectDifficulty('Medium', this)" class="difficulty-btn py-2 border rounded-xl text-xs font-semibold text-indigo-700 border-indigo-500 bg-indigo-50/50 transition">Medium</button>
+                                    <button type="button" onclick="selectDifficulty('Hard', this)" class="difficulty-btn py-2 border rounded-xl text-xs font-semibold text-slate-600 border-slate-200 hover:bg-slate-50 transition">Hard</button>
+                                </div>
+                            </div>
+
+                            <!-- Question Counts -->
+                            <div class="grid grid-cols-2 gap-4 mb-6">
+                                <div class="p-2.5 border border-slate-200 rounded-xl flex items-center justify-between">
+                                    <span class="text-xs font-medium text-slate-700">Multiple choice</span>
+                                    <div class="flex items-center space-x-2">
+                                        <button type="button" onclick="adjustCount('mcq_count', -1)" class="w-6 h-6 border rounded-md text-xs font-bold bg-slate-50 hover:bg-slate-100">-</button>
+                                        <input type="number" id="mcq_count" name="mcq_count" value="5" min="1" max="15" readonly class="w-6 text-center text-xs font-bold bg-transparent">
+                                        <button type="button" onclick="adjustCount('mcq_count', 1)" class="w-6 h-6 border rounded-md text-xs font-bold bg-slate-50 hover:bg-slate-100">+</button>
+                                    </div>
+                                </div>
+
+                                <div class="p-2.5 border border-slate-200 rounded-xl flex items-center justify-between">
+                                    <span class="text-xs font-medium text-slate-700">Short answer</span>
+                                    <div class="flex items-center space-x-2">
+                                        <button type="button" onclick="adjustCount('short_count', -1)" class="w-6 h-6 border rounded-md text-xs font-bold bg-slate-50 hover:bg-slate-100">-</button>
+                                        <input type="number" id="short_count" name="short_count" value="1" min="0" max="5" readonly class="w-6 text-center text-xs font-bold bg-transparent">
+                                        <button type="button" onclick="adjustCount('short_count', 1)" class="w-6 h-6 border rounded-md text-xs font-bold bg-slate-50 hover:bg-slate-100">+</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Timed Toggle -->
+                            <div class="p-3 border border-slate-200 rounded-xl mb-6 flex items-center justify-between bg-slate-50/40">
+                                <div class="flex items-center space-x-3">
+                                    <input type="checkbox" id="timedToggle" name="timed_practice" onchange="toggleTimerInput(this)" class="w-4 h-4 text-indigo-600 rounded border-slate-300">
+                                    <label for="timedToggle" class="text-xs font-semibold text-slate-700 cursor-pointer flex items-center space-x-1.5">
+                                        <span>⏱️</span>
+                                        <span>Timed practice</span>
+                                    </label>
+                                </div>
+                                <div id="durationWrapper" class="hidden flex items-center space-x-1.5">
+                                    <input type="number" name="duration_minutes" value="15" min="1" max="120" class="w-14 text-center text-xs font-bold border border-slate-200 rounded-lg p-1 focus:ring-1 focus:ring-indigo-500">
+                                    <span class="text-xs text-slate-400">mins</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition shadow-sm">
+                                Generate & Start Test →
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Practice History Column -->
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900 mb-4">Your practice history</h2>
+                        <div class="space-y-3">
+                            {% for item in history %}
+                            <div class="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm relative">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div>
+                                        <h3 class="text-xs font-bold text-slate-900">{{ item.test.title }}</h3>
+                                        <div class="flex items-center space-x-2 mt-1">
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 bg-rose-50 text-rose-600 rounded border border-rose-100 uppercase">{{ item.test.difficulty }}</span>
+                                            <span class="text-[10px] text-slate-400">{{ item.test.questions.count }} questions · {{ item.assigned_at|timesince }} ago</span>
+                                        </div>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-base font-extrabold text-slate-900">
+                                            {% if item.is_completed %}{{ item.score|floatformat:0 }}%{% else %}--{% endif %}
+                                        </p>
+                                        <p class="text-[9px] text-slate-400">score</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center space-x-3 pt-2 border-t border-slate-100 text-[11px]">
+                                    <a href="{% url 'take_test' item.id %}" class="font-bold text-slate-600 hover:text-indigo-600 flex items-center space-x-1">
+                                        <span>🔄</span>
+                                        <span>Retake</span>
+                                    </a>
+                                    {% if item.is_completed %}
+                                    <a href="{% url 'practice_results' item.id %}" class="font-bold text-indigo-600 hover:text-indigo-800 flex items-center space-x-1">
+                                        <span>⌛</span>
+                                        <span>Latest result</span>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="bg-white border border-slate-200/80 rounded-2xl p-6 text-center">
+                                <p class="text-xs text-slate-400">No practice tests taken yet.</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function selectDifficulty(level, element) {
+            document.getElementById('difficultyInput').value = level;
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.className = 'difficulty-btn py-2 border rounded-xl text-xs font-semibold text-slate-600 border-slate-200 hover:bg-slate-50 transition';
+            });
+            element.className = 'difficulty-btn py-2 border rounded-xl text-xs font-semibold text-indigo-700 border-indigo-500 bg-indigo-50/50 transition';
+        }
+
+        function setTopic(subject, topic) {
+            document.getElementById('subjectInput').value = subject;
+            document.getElementById('topicInput').value = topic;
+        }
+
+        function adjustCount(inputId, delta) {
+            const input = document.getElementById(inputId);
+            let val = parseInt(input.value) + delta;
+            const min = parseInt(input.min);
+            const max = parseInt(input.max);
+            if (val >= min && val <= max) {
+                input.value = val;
+            }
+        }
+
+        function toggleTimerInput(checkbox) {
+            const wrapper = document.getElementById('durationWrapper');
+            if (checkbox.checked) {
+                wrapper.classList.remove('hidden');
+            } else {
+                wrapper.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>

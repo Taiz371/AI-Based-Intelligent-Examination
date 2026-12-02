@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Dashboard - ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans">
+
+    <!-- Top Navbar -->
+    <header class="bg-white border-b border-slate-200 px-8 py-4 flex items-center justify-between shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold">🎓</div>
+            <span class="font-extrabold text-xl text-slate-900">ExamAI</span>
+            <span class="px-3 py-1 text-xs font-semibold bg-blue-50 text-blue-700 rounded-full border border-blue-100">Teacher Portal</span>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div class="text-right">
+                <p class="text-sm font-bold text-slate-900">Prof. {{ teacher.full_name }}</p>
+                <p class="text-xs text-slate-500">{{ teacher.institute }} · {{ teacher.department }}</p>
+            </div>
+            <a href="{% url 'user_logout' %}" class="px-4 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+                Logout
+            </a>
+        </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto py-8 px-6">
+        
+        <!-- Header & Action Button -->
+        <div class="flex items-center justify-between mb-8">
+            <div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight">Faculty Dashboard</h1>
+                <p class="text-xs font-medium text-slate-400 mt-1">Department of {{ teacher.department }}</p>
+            </div>
+            <a href="{% url 'create_test' %}" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-2xl shadow-md transition flex items-center space-x-2">
+                <span>✨ Create AI Examination</span>
+            </a>
+        </div>
+
+        <!-- Metric Cards Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-5 mb-10">
+            <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">ACTIVE EXAMINATIONS</p>
+                <p class="text-4xl font-black text-slate-900">{{ active_tests_count }}</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">APPROVED STUDENTS</p>
+                <p class="text-4xl font-black text-blue-600">{{ total_students }}</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">PUBLISHED TESTS</p>
+                <p class="text-4xl font-black text-slate-900">{{ published_tests_count }}</p>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">PENDING SUBMISSIONS</p>
+                <p class="text-4xl font-black text-amber-500">{{ pending_submissions }}</p>
+            </div>
+        </div>
+
+        <!-- Managed Tests Table Container -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="p-6 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="text-lg font-bold text-slate-900">Your Managed Tests</h2>
+                <span class="text-xs font-semibold text-slate-400">Total: {{ tests|length }} Tests</span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50/50 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                            <th class="py-4 px-6">TEST TITLE</th>
+                            <th class="py-4 px-6">DEPARTMENT</th>
+                            <th class="py-4 px-6">STATUS</th>
+                            <th class="py-4 px-6 text-right">ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-xs">
+                        {% for test in tests %}
+                        <tr class="hover:bg-slate-50/60 transition">
+                            <td class="py-4 px-6 font-bold text-slate-900">
+                                <a href="{% url 'test_results' test.id %}" class="hover:text-blue-600 transition">
+                                    {{ test.title }}
+                                </a>
+                            </td>
+                            <td class="py-4 px-6 text-slate-500 font-medium">{{ test.subject|default:teacher.department }}</td>
+                            <td class="py-4 px-6">
+                                {% if test.status == 'PUBLISHED' %}
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 inline-flex items-center">
+                                    • Published
+                                </span>
+                                {% else %}
+                                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 inline-flex items-center">
+                                    • Draft
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="py-4 px-6 text-right space-x-3 font-semibold">
+                                <a href="{% url 'manage_questions' test.id %}" class="text-blue-600 hover:text-blue-800 transition">
+                                    Manage Questions →
+                                </a>
+                                <a href="{% url 'assign_students' test.id %}" class="text-emerald-600 hover:text-emerald-800 transition">
+                                    Assign Roster →
+                                </a>
+                                <a href="{% url 'test_results' test.id %}" class="text-purple-600 hover:text-purple-800 transition">
+                                    View Results →
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="py-12 text-center text-slate-400 text-xs">
+                                No tests created yet. Click <span class="font-bold text-blue-600">"Create AI Examination"</span> above to get started.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

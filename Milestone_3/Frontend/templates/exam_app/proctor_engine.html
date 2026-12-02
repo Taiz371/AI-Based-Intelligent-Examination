@@ -1,0 +1,217 @@
+<!--
+  Client-side AI proctoring engine. Everything runs in the student's browser (TensorFlow.js + MediaPipe
+  models); no video frames are ever uploaded - only small event records are sent to the server.
+    - Face Detection (MediaPipe BlazeFace via TF.js): face present / absent, and number of faces
+    - FaceMesh (468 landmarks + iris):               head pose + iris position  ->  looking at screen or away
+    - COCO-SSD object detection:                     mobile phones / laptops / tablets / TVs / books in view,
+                                                     and a second person even when their face is only partly visible
+-->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.10.0/dist/tf-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.10.0/dist/tf-converter.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.10.0/dist/tf-backend-webgl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/face-detection@1.0.2/dist/face-detection.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/face-landmarks-detection@1.0.5/dist/face-landmarks-detection.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+window.ProctorEngine = (function () {
+  // ---- Tunable thresholds -------------------------------------------------------------------
+  var CFG = {
+    intervalMs: 700,        // one analysis pass roughly every 0.7s
+    noFaceMs: 5000,         // face missing this long  -> NO_FACE ("prolonged absence")
+    multiFrames: 3,         // >1 face for this many consecutive passes (~2s) -> MULTIPLE_FACES
+    awayFrames: 3,          // looking away for this many consecutive passes (~2s) -> LOOKING_AWAY
+    yawLow: 0.33, yawHigh: 0.67,       // nose position between the cheeks (0.5 = facing the screen)
+    pitchLow: 0.40, pitchHigh: 0.75,   // nose position between forehead and chin
+    irisLow: 0.33, irisHigh: 0.67,     // iris position inside the eye (0.5 = centred)
+    awayCooldownMs: 8000, multiCooldownMs: 15000,
+    objectEvery: 2,         // run object detection on every Nth pass (it is the heaviest model)
+    gadgetFrames: 2,        // gadget seen on this many consecutive object passes -> event
+    gadgetCooldownMs: 10000,
+    personMinScore: 0.55,   // COCO 'person' confidence needed to count as another human
+    personMinArea: 0.04,    // ...and it must cover at least 4% of the frame (ignores tiny background figures)
+    phoneMinScore: 0.35,    // phones are small / partly hidden in a hand, so accept lower confidence
+    gadgetMinScore: 0.50
+  };
+  // COCO class -> {kind, label}. 'phone' is the most serious category.
+  var GADGETS = {
+    'cell phone': { kind: 'phone',  label: 'Mobile phone' },
+    'laptop':     { kind: 'gadget', label: 'Laptop' },
+    'tv':         { kind: 'gadget', label: 'Monitor / TV' },
+    'remote':     { kind: 'gadget', label: 'Remote / small device' },
+    'keyboard':   { kind: 'gadget', label: 'Extra keyboard' },
+    'mouse':      { kind: 'gadget', label: 'Extra mouse' },
+    'book':       { kind: 'gadget', label: 'Book / notes' }
+  };
+
+  var detector = null, mesh = null, objDet = null, loadPromise = null, passNo = 0, lastObj = { persons: 0, gadgets: [] };
+
+  // Loads both models once. Resolves {detector:boolean, mesh:boolean}; never rejects.
+  function load() {
+    if (loadPromise) return loadPromise;
+    loadPromise = (async function () {
+      var res = { detector: false, mesh: false, objects: false };
+      try { await tf.setBackend('webgl'); await tf.ready(); } catch (e) { console.warn('TF.js backend failed', e); return res; }
+      try {
+        detector = await faceDetection.createDetector(faceDetection.SupportedModels.MediaPipeFaceDetector,
+          { runtime: 'tfjs', modelType: 'short', maxFaces: 5 });
+        res.detector = true;
+      } catch (e) { console.warn('Face detector failed', e); }
+      try {
+        mesh = await faceLandmarksDetection.createDetector(faceLandmarksDetection.SupportedModels.MediaPipeFaceMesh,
+          { runtime: 'tfjs', refineLandmarks: true, maxFaces: 2 });
+        res.mesh = true;
+      } catch (e) { console.warn('FaceMesh failed', e); }
+      try {
+        if (window.cocoSsd) { objDet = await cocoSsd.load({ base: 'lite_mobilenet_v2' }); res.objects = true; }
+      } catch (e) { console.warn('Object detector failed', e); }
+      return res;
+    })();
+    return loadPromise;
+  }
+
+  async function startCamera(video) {
+    var stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    return stream;
+  }
+  function stopCamera(stream) {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  }
+
+  // ---- Gaze estimation from FaceMesh landmarks ----------------------------------------------
+  // All values are ratios, so they do not depend on image size or how far the student sits.
+  function gaze(kp) {
+    var out = { yaw: null, pitch: null, irisH: null, away: false };
+    if (!kp || kp.length < 400) return out;
+    var nose = kp[1], left = kp[234], right = kp[454], top = kp[10], chin = kp[152];
+    out.yaw = (nose.x - left.x) / ((right.x - left.x) || 1);
+    out.pitch = (nose.y - top.y) / ((chin.y - top.y) || 1);
+    var headTurned = out.yaw < CFG.yawLow || out.yaw > CFG.yawHigh ||
+                     out.pitch < CFG.pitchLow || out.pitch > CFG.pitchHigh;
+    var eyesSideways = false;
+    if (kp.length >= 478) {                    // iris landmarks present (refineLandmarks)
+      var rx = (kp[468].x - kp[33].x) / ((kp[133].x - kp[33].x) || 1);    // eye on image-left
+      var lx = (kp[473].x - kp[362].x) / ((kp[263].x - kp[362].x) || 1);  // eye on image-right
+      out.irisH = (rx + lx) / 2;
+      eyesSideways = out.irisH < CFG.irisLow || out.irisH > CFG.irisHigh;
+    }
+    out.away = headTurned || eyesSideways;
+    return out;
+  }
+
+  // Object pass: returns {persons, gadgets:[{cls,kind,label,score}], fresh}. Runs every CFG.objectEvery passes.
+  async function detectObjects(video) {
+    if (!objDet) return { persons: 0, gadgets: [], fresh: false };
+    passNo++;
+    if ((passNo - 1) % CFG.objectEvery !== 0) return { persons: lastObj.persons, gadgets: lastObj.gadgets, fresh: false };
+    var preds = [];
+    try { preds = await objDet.detect(video, 20, 0.2); } catch (e) { return { persons: lastObj.persons, gadgets: lastObj.gadgets, fresh: false }; }
+    var area = (video.videoWidth * video.videoHeight) || 1, persons = 0, gadgets = [];
+    preds.forEach(function (p) {
+      if (p.class === 'person') {
+        if (p.score >= CFG.personMinScore && (p.bbox[2] * p.bbox[3]) / area >= CFG.personMinArea) persons++;
+      } else if (GADGETS[p.class]) {
+        var g = GADGETS[p.class], min = g.kind === 'phone' ? CFG.phoneMinScore : CFG.gadgetMinScore;
+        if (p.score >= min) gadgets.push({ cls: p.class, kind: g.kind, label: g.label, score: Math.round(p.score * 100) / 100 });
+      }
+    });
+    lastObj = { persons: persons, gadgets: gadgets };
+    return { persons: persons, gadgets: gadgets, fresh: true };
+  }
+
+  // One analysis pass. Returns {faces, away, yaw, pitch, irisH, gadgets, fresh} or null when no model is available.
+  async function analyze(video) {
+    if (!video || video.readyState < 2 || !video.videoWidth) return null;
+    var det = null, ms = null, ob = null;
+    if (detector) { try { det = await detector.estimateFaces(video, { flipHorizontal: false }); } catch (e) {} }
+    if (mesh) { try { ms = await mesh.estimateFaces(video, { flipHorizontal: false }); } catch (e) {} }
+    if (objDet) { try { ob = await detectObjects(video); } catch (e) {} }
+    if (det === null && ms === null && ob === null) return null;
+    var r = { faces: 0, away: false, yaw: null, pitch: null, irisH: null, gadgets: [], fresh: false };
+    var meshFaces = ms ? ms.length : 0;
+    if (det !== null) r.faces = Math.max(det.length, Math.min(meshFaces, 1));
+    else r.faces = meshFaces;
+    if (ob) {
+      // A second person whose face is cut off / turned away is still caught as a 'person' body.
+      r.faces = Math.max(r.faces, ob.persons);
+      r.gadgets = ob.gadgets; r.fresh = ob.fresh;
+    }
+    if (ms && ms.length && r.faces >= 1) Object.assign(r, gaze(ms[0].keypoints));
+    return r;
+  }
+
+  // ---- Monitor: turns raw passes into debounced proctoring events ---------------------------
+  // opts: { video, onEvent(type, detail), onState(state, frame) }
+  // state: 'ok' | 'no_face' | 'multiple' | 'away' | 'phone' | 'gadget' | 'unavailable'
+  function Monitor(opts) {
+    this.o = opts; this.running = false; this.verified = false;
+    this.noFaceSince = null; this.noFaceFlagged = false;
+    this.multiN = 0; this.lastMulti = 0; this.gadgetN = 0; this.lastGadget = 0; this.awayN = 0; this.awayFlagged = false; this.lastAway = 0;
+  }
+  Monitor.prototype.start = function () {
+    var self = this; self.running = true;
+    (async function loop() {
+      if (!self.running) return;
+      var t0 = Date.now(), r = null;
+      try { r = await analyze(self.o.video); } catch (e) { r = null; }
+      if (self.running) self._handle(r);
+      setTimeout(loop, Math.max(100, CFG.intervalMs - (Date.now() - t0)));
+    })();
+  };
+  Monitor.prototype.stop = function () { this.running = false; };
+  Monitor.prototype._emit = function (type, detail) { if (this.o.onEvent) this.o.onEvent(type, detail || {}); };
+  Monitor.prototype._handle = function (r) {
+    var now = Date.now(), state = 'ok';
+    if (!r) { this.o.onState('unavailable', null); return; }
+
+    if (r.faces === 0) {                                  // (a) presence / prolonged absence
+      this.awayN = 0; this.multiN = 0; this.awayFlagged = false;
+      if (!this.noFaceSince) this.noFaceSince = now;
+      state = 'no_face';
+      var gone = now - this.noFaceSince;
+      if (gone >= CFG.noFaceMs && !this.noFaceFlagged) {
+        this.noFaceFlagged = true;
+        this._emit('NO_FACE', { seconds: Math.round(gone / 1000) });
+      }
+    } else {
+      this.noFaceSince = null; this.noFaceFlagged = false;
+      if (!this.verified) { this.verified = true; this._emit('FACE_VERIFIED', {}); }
+
+      if (r.faces > 1) {                                  // (c) more than one person in frame
+        this.multiN++; state = 'multiple';
+        if (this.multiN >= CFG.multiFrames && now - this.lastMulti > CFG.multiCooldownMs) {
+          this.lastMulti = now; this._emit('MULTIPLE_FACES', { count: r.faces, people: r.faces });
+        }
+      } else { this.multiN = 0; }
+
+      if (r.away) {                                       // (b) gaze / head direction off-screen
+        this.awayN++; if (state === 'ok') state = 'away';
+        if (this.awayN >= CFG.awayFrames && !this.awayFlagged && now - this.lastAway > CFG.awayCooldownMs) {
+          this.awayFlagged = true; this.lastAway = now;
+          this._emit('LOOKING_AWAY', { yaw: round(r.yaw), pitch: round(r.pitch), iris: round(r.irisH) });
+        }
+      } else { this.awayN = 0; this.awayFlagged = false; }
+    }
+
+    // (e) phones / electronic gadgets in view (checked on every fresh object-detection pass)
+    var gs = r.gadgets || [];
+    if (r.fresh) {
+      if (gs.length) this.gadgetN++; else this.gadgetN = 0;
+    }
+    if (gs.length) {
+      var phone = gs.some(function (g) { return g.kind === 'phone'; });
+      state = phone ? 'phone' : (state === 'ok' || state === 'away' ? 'gadget' : state);
+      if (r.fresh && this.gadgetN >= CFG.gadgetFrames && now - this.lastGadget > CFG.gadgetCooldownMs) {
+        this.lastGadget = now;
+        var names = gs.map(function (g) { return g.label; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        this._emit(phone ? 'PHONE_DETECTED' : 'GADGET_DETECTED', { items: names, score: gs[0].score });
+      }
+    }
+    this.o.onState(state, r);
+  };
+  function round(x) { return x == null ? null : Math.round(x * 100) / 100; }
+
+  return { CFG: CFG, load: load, startCamera: startCamera, stopCamera: stopCamera, Monitor: Monitor, analyze: analyze };
+})();
+</script>

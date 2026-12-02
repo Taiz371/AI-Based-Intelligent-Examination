@@ -1,0 +1,134 @@
+{% extends 'exam_app/teacher_base.html' %}
+{% block title %}Test details{% endblock %}
+{% block page_title %}Test details{% endblock %}
+{% block content %}
+{% include 'exam_app/_test_header.html' %}
+
+
+    <div class="max-w-5xl mx-auto">
+<form method="POST">
+            {% csrf_token %}
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                
+                <!-- Left: Test Details Form -->
+                <div class="md:col-span-2 space-y-4 bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <h2 class="text-sm font-bold text-slate-900 border-b pb-2">Test details</h2>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Title</label>
+                        <input type="text" name="title" value="{{ test.title }}" required 
+                               class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Subject</label>
+                            <input type="text" name="subject" value="{{ test.subject }}" required 
+                                   class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Topic</label>
+                            <input type="text" name="topic" value="{{ test.topic }}" required 
+                                   class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Description</label>
+                        <textarea name="description" rows="2" 
+                                  class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">{{ test.description|default:"" }}</textarea>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Instructions for students</label>
+                        <textarea name="instructions" rows="2" 
+                                  class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">{{ test.instructions|default:"" }}</textarea>
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Difficulty</label>
+                            <select name="difficulty" class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white">
+                                <option value="Easy" {% if test.difficulty == 'Easy' %}selected{% endif %}>Easy</option>
+                                <option value="Medium" {% if test.difficulty == 'Medium' %}selected{% endif %}>Medium</option>
+                                <option value="Hard" {% if test.difficulty == 'Hard' %}selected{% endif %}>Hard</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Duration (minutes)</label>
+                            <input type="number" name="duration_minutes" value="{{ test.duration_minutes }}" 
+                                   class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Max tab switches</label>
+                            <input type="number" name="max_tab_switches" value="{{ test.max_tab_switches }}" 
+                                   class="w-full border border-slate-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Opens at & Closes at DateTime Fields -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Opens at</label>
+                            <input type="datetime-local" name="opens_at" value="{{ test.opens_at|date:'Y-m-d\TH:i' }}" 
+                                   class="w-full border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <p class="text-[11px] text-slate-400 mt-1">Leave empty to open as soon as it's published</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Closes at</label>
+                            <input type="datetime-local" name="closes_at" value="{{ test.closes_at|date:'Y-m-d\TH:i' }}" 
+                                   class="w-full border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <p class="text-[11px] text-slate-400 mt-1">Leave empty for no deadline</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Rules & Integrity Form -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200/80 space-y-4 h-fit shadow-sm">
+                    <h3 class="font-bold text-sm border-b pb-2 text-slate-900">Rules & integrity</h3>
+                    
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="font-semibold text-xs text-slate-800">AI webcam proctoring</p>
+                            <p class="text-[11px] text-slate-400">Face presence & gaze tracking</p>
+                        </div>
+                        <input type="checkbox" name="proctoring_enabled" {% if test.proctoring_enabled %}checked{% endif %} 
+                               class="h-4 w-4 text-emerald-600 rounded focus:ring-emerald-500">
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="font-semibold text-xs text-slate-800">Negative marking</p>
+                            <p class="text-[11px] text-slate-400">Deduct marks for wrong answers</p>
+                        </div>
+                        <input type="checkbox" name="negative_marking" {% if test.negative_marking %}checked{% endif %} 
+                               class="h-4 w-4 text-emerald-600 rounded focus:ring-emerald-500">
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="font-semibold text-xs text-slate-800">Shuffle questions</p>
+                            <p class="text-[11px] text-slate-400">Randomise question order</p>
+                        </div>
+                        <input type="checkbox" name="shuffle_questions" {% if test.shuffle_questions %}checked{% endif %} 
+                               class="h-4 w-4 text-emerald-600 rounded focus:ring-emerald-500">
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="font-semibold text-xs text-slate-800">Shuffle options</p>
+                            <p class="text-[11px] text-slate-400">Randomise MCQ option order</p>
+                        </div>
+                        <input type="checkbox" name="shuffle_options" {% if test.shuffle_options %}checked{% endif %} 
+                               class="h-4 w-4 text-emerald-600 rounded focus:ring-emerald-500">
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 text-white py-2.5 rounded-xl font-bold text-xs mt-4 hover:bg-emerald-700 transition shadow-sm">
+                        Save Changes
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+{% endblock %}

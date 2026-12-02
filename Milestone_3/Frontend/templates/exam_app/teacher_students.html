@@ -1,0 +1,32 @@
+{% extends 'exam_app/teacher_base.html' %}
+{% block title %}Students{% endblock %}
+{% block page_title %}Students{% endblock %}
+{% block page_subtitle %}<p class="text-xs text-slate-400 -mt-0.5">{{ total }} student{{ total|pluralize }} assigned to your tests</p>{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div class="flex gap-1 bg-white border border-slate-200 rounded-xl p-1 text-sm font-semibold">
+        <a href="?filter=all&q={{ q|urlencode }}" class="px-3 py-1.5 rounded-lg {% if filter == 'all' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}">Everyone</a>
+        <a href="?filter=risk&q={{ q|urlencode }}" class="px-3 py-1.5 rounded-lg {% if filter == 'risk' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}">⚑ Needs attention</a>
+        <a href="?filter=top&q={{ q|urlencode }}" class="px-3 py-1.5 rounded-lg {% if filter == 'top' %}bg-indigo-600 text-white{% else %}text-slate-600 hover:bg-slate-50{% endif %}">⭐ Top (≥75%)</a>
+    </div>
+    <form method="get" class="flex gap-2"><input type="hidden" name="filter" value="{{ filter }}">
+        <input name="q" value="{{ q }}" placeholder="Name, roll number or email…" class="px-4 py-2 rounded-xl border border-slate-200 text-sm w-72 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+        <button class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold">Search</button></form>
+</div>
+<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"><div class="overflow-x-auto"><table class="w-full text-left text-sm">
+    <thead><tr class="bg-slate-50 text-[11px] font-bold text-slate-400 uppercase tracking-wider"><th class="py-3 px-5">Student</th><th class="py-3 px-4">Roll no.</th><th class="py-3 px-4">Tests done</th><th class="py-3 px-4">Average</th><th class="py-3 px-4">Flags</th><th class="py-3 px-4">Last active</th><th class="py-3 px-5"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+    {% for r in rows %}
+        <tr class="hover:bg-slate-50/60">
+            <td class="py-3.5 px-5"><a href="{% url 'teacher_student_detail' r.student.id %}" class="flex items-center gap-3"><span class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">{{ r.student.initials }}</span><span><span class="block font-bold text-slate-900">{{ r.student.full_name }}</span><span class="block text-xs text-slate-400">{{ r.student.email }}</span></span></a></td>
+            <td class="py-3.5 px-4 text-slate-600">{{ r.student.roll_number }}</td>
+            <td class="py-3.5 px-4 font-semibold">{{ r.done }}<span class="text-slate-400 font-normal">/{{ r.assigned }}</span></td>
+            <td class="py-3.5 px-4 w-40">{% if r.avg is not None %}<span class="font-bold {% if r.avg < 40 %}text-rose-600{% elif r.avg >= 75 %}text-emerald-600{% endif %}">{{ r.avg }}%</span><div class="h-1.5 rounded-full bg-slate-100 mt-1"><div class="h-1.5 rounded-full {% if r.avg < 40 %}bg-rose-500{% else %}bg-indigo-500{% endif %}" style="width:{{ r.avg }}%"></div></div>{% else %}<span class="text-slate-300">–</span>{% endif %}</td>
+            <td class="py-3.5 px-4">{% if r.flags %}<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">⚑ {{ r.flags }}</span>{% else %}<span class="text-slate-300">–</span>{% endif %}</td>
+            <td class="py-3.5 px-4 text-xs text-slate-500">{% if r.last %}{{ r.last|timesince }} ago{% else %}–{% endif %}</td>
+            <td class="py-3.5 px-5 text-right"><a href="{% url 'teacher_student_detail' r.student.id %}" class="text-xs font-semibold text-indigo-600 hover:underline">Details →</a></td>
+        </tr>
+    {% empty %}<tr><td colspan="7" class="py-14 text-center text-slate-400 text-sm">{% if q or filter != 'all' %}No students match.{% else %}Assign students to a test and they'll show up here.{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div></section>
+{% endblock %}

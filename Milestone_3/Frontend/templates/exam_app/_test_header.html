@@ -1,0 +1,31 @@
+{% comment %}
+  Shared header for the test-editing pages (details, questions, roster). Needs: test, active_tab.
+  One place for the tabs and the ONE primary action (this used to be copy-pasted per page, with two Publish buttons on the roster page).
+{% endcomment %}
+<div class="bg-white border border-slate-200 rounded-2xl shadow-sm px-6 pt-5 pb-0 mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="min-w-0">
+            <a href="{% url 'teacher_tests' %}" class="text-xs font-bold text-slate-400 hover:text-slate-700">← All tests</a>
+            <div class="flex items-center gap-3 mt-1">
+                <h2 class="text-xl font-extrabold text-slate-900 truncate">{{ test.title }}</h2>
+                {% include 'exam_app/_status_pill.html' with status=test.status %}
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">{{ test.subject }} · {{ test.duration_minutes }} min</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{% url 'test_results' test.id %}" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">📊 Results</a>
+            {% if test.status == 'DRAFT' %}
+            <form method="post" action="{% url 'publish_test' test.id %}">{% csrf_token %}<input type="hidden" name="action" value="publish">
+                <button class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm">Publish test</button></form>
+            {% elif test.status == 'PUBLISHED' %}
+            <form method="post" action="{% url 'publish_test' test.id %}">{% csrf_token %}<input type="hidden" name="action" value="close">
+                <button class="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-xl shadow-sm" onclick="return confirm('Close this test? Students will no longer be able to start it.')">Close test</button></form>
+            {% endif %}
+        </div>
+    </div>
+    <nav class="flex gap-6 text-xs font-bold text-slate-500">
+        <a href="{% url 'edit_test' test.id %}" class="pb-3 border-b-2 {% if active_tab == 'details' %}border-indigo-600 text-indigo-600{% else %}border-transparent hover:text-slate-900{% endif %}">Details &amp; rules</a>
+        <a href="{% url 'manage_questions' test.id %}" class="pb-3 border-b-2 flex items-center gap-1 {% if active_tab == 'questions' %}border-indigo-600 text-indigo-600{% else %}border-transparent hover:text-slate-900{% endif %}">Questions <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px]">{{ test.questions.count }}</span></a>
+        <a href="{% url 'assign_students' test.id %}" class="pb-3 border-b-2 flex items-center gap-1 {% if active_tab == 'students' %}border-indigo-600 text-indigo-600{% else %}border-transparent hover:text-slate-900{% endif %}">Students <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px]">{{ test.assigned_students.count }}</span></a>
+    </nav>
+</div>

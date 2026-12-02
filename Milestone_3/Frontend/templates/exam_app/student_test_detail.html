@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ test.title }} - ExamAI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 flex min-h-screen">
+
+    {% include 'exam_app/sidebar.html' %}
+
+    <main class="flex-1 p-8 overflow-y-auto">
+        <div class="max-w-6xl mx-auto">
+            <a href="{% url 'student_my_tests' %}" class="text-sm text-slate-500 hover:text-slate-800">← My tests</a>
+
+            {% if messages %}{% for m in messages %}
+            <div class="mt-3 px-4 py-3 rounded-xl text-sm font-medium bg-rose-50 text-rose-700">{{ m }}</div>
+            {% endfor %}{% endif %}
+
+            <div class="grid lg:grid-cols-5 gap-6 mt-4">
+                <!-- Left: test info + rules -->
+                <div class="lg:col-span-3 space-y-6">
+                    <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+                        <div class="flex items-center space-x-2 mb-1">
+                            <span class="text-[11px] font-bold tracking-wide text-indigo-600 uppercase">{{ test.subject }}</span>
+                            {% if state == 'open' %}<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700">● Open now</span>
+                            {% elif state == 'in_progress' %}<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700">● In progress</span>
+                            {% elif state == 'upcoming' %}<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700">● Upcoming</span>
+                            {% else %}<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700">● Closed</span>{% endif %}
+                        </div>
+                        <h1 class="text-3xl font-extrabold text-slate-900">{{ test.title }}</h1>
+                        <p class="text-sm text-slate-500 mb-3">by {{ test.teacher.full_name|default:"your teacher" }}</p>
+                        {% if test.description %}<p class="text-sm text-slate-600 mb-4">{{ test.description }}</p>{% endif %}
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="bg-slate-50 rounded-xl p-4 text-center"><p class="text-2xl font-bold">{{ question_count }}</p><p class="text-xs text-slate-500">Questions</p></div>
+                            <div class="bg-slate-50 rounded-xl p-4 text-center"><p class="text-2xl font-bold">{{ total_marks|floatformat:"-1" }}</p><p class="text-xs text-slate-500">Total marks</p></div>
+                            <div class="bg-slate-50 rounded-xl p-4 text-center"><p class="text-2xl font-bold">{{ test.duration_minutes }}m</p><p class="text-xs text-slate-500">Duration</p></div>
+                        </div>
+                    </section>
+
+                    <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+                        <h2 class="text-lg font-bold mb-4">Before you begin</h2>
+                        <ul class="space-y-3 text-sm text-slate-600">
+                            <li class="flex space-x-3"><span>⏱</span><span>You have {{ test.duration_minutes }} minutes once you start. The timer keeps running even if you leave.</span></li>
+                            <li class="flex space-x-3"><span>📶</span><span>Answers save automatically. If your connection drops or the page reloads, you'll continue where you left off.</span></li>
+                            {% if test.proctoring_enabled %}
+                            <li class="flex space-x-3"><span>📷</span><span>Your webcam is analysed on this device to check you're present and alone, and that no phone or other electronic device is in view. No video is uploaded.</span></li>
+                            <li class="flex space-x-3"><span>⛶</span><span>Stay in fullscreen and on this tab. Leaving it more than {{ test.max_tab_switches }} time{{ test.max_tab_switches|pluralize }} flags your session.</span></li>
+                            <li class="flex space-x-3"><span>🔒</span><span>The exam can only be open in one window at a time.</span></li>
+                            {% endif %}
+                        </ul>
+                        {% if test.instructions %}
+                        <div class="mt-5 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                            <p class="text-sm font-bold mb-1">Teacher's instructions</p>
+                            <p class="text-sm text-slate-600 whitespace-pre-line">{{ test.instructions }}</p>
+                        </div>
+                        {% endif %}
+                    </section>
+                </div>
+
+                <!-- Right: camera check + start -->
+                <div class="lg:col-span-2">
+                    <section class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+                        {% if state == 'upcoming' %}
+                            <h2 class="text-lg font-bold mb-2">Not open yet</h2>
+                            <p class="text-sm text-slate-600">This test opens on <strong>{{ test.opens_at|date:"j M Y, g:i A" }}</strong>. Come back then to start.</p>
+                        {% elif state == 'missed' %}
+                            <h2 class="text-lg font-bold mb-2">This test has closed</h2>
+                            <p class="text-sm text-slate-600">The window closed{% if test.closes_at %} on {{ test.closes_at|date:"j M Y, g:i A" }}{% endif %}. Please contact your teacher.</p>
+                        {% else %}
+                        <form method="post" action="{% url 'test_start' a.id %}" id="startForm">
+                            {% csrf_token %}
+                            {% if test.proctoring_enabled %}
+                            <h2 class="text-lg font-bold mb-3">📷 Camera check</h2>
+                            <div class="relative rounded-xl overflow-hidden bg-slate-900 aspect-[4/3]">
+                                <video id="cam" autoplay playsinline muted class="w-full h-full object-cover" style="transform:scaleX(-1)"></video>
+                                <div id="guide" class="absolute inset-4 rounded-2xl border-2 border-dashed border-slate-400 pointer-events-none"></div>
+                            </div>
+                            <p id="camStatus" class="text-sm mt-3 text-slate-500">Starting camera…</p>
+                            {% else %}
+                            <h2 class="text-lg font-bold mb-3">Ready?</h2>
+                            <p class="text-sm text-slate-500 mb-2">This test is not proctored — no camera is needed.</p>
+                            {% endif %}
+
+                            <label class="flex items-center space-x-2 mt-4 text-sm text-slate-600">
+                                <input type="checkbox" id="agree" class="w-4 h-4 rounded">
+                                <span>I've read the rules and I'm ready to start.</span>
+                            </label>
+                            <button type="submit" id="startBtn" disabled
+                                    class="mt-4 w-full py-3 rounded-xl bg-indigo-600 text-white font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+                                ▶ {% if state == 'in_progress' %}Resume test{% else %}Start test{% endif %}
+                            </button>
+                        </form>
+                        {% endif %}
+                    </section>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    {% if test.proctoring_enabled and state == 'open' or test.proctoring_enabled and state == 'in_progress' %}
+    {% include 'exam_app/proctor_engine.html' %}
+    {% endif %}
+    <script>
+    (function () {
+        var agree = document.getElementById('agree'), btn = document.getElementById('startBtn');
+        if (!agree || !btn) return;
+        var needCamera = {% if test.proctoring_enabled %}true{% else %}false{% endif %};
+        var faceOk = !needCamera, stream = null;
+
+        function refresh() { btn.disabled = !(agree.checked && faceOk); }
+        agree.addEventListener('change', refresh);
+        if (!needCamera) return;
+
+        var cam = document.getElementById('cam'), status = document.getElementById('camStatus'), guide = document.getElementById('guide');
+        function say(text, cls, ok, border) {
+            status.textContent = text; status.className = 'text-sm mt-3 ' + cls;
+            guide.style.borderColor = border; faceOk = ok; refresh();
+        }
+
+        (async function () {
+            try { stream = await ProctorEngine.startCamera(cam); }
+            catch (e) { say('Camera blocked — allow camera access in your browser, then reload this page.', 'text-rose-600', false, '#fb7185'); return; }
+            say('Loading face detection…', 'text-slate-500', false, '#94a3b8');
+            var models = await ProctorEngine.load();
+            if (!models.detector && !models.mesh) {
+                // models could not be fetched (e.g. offline): allow the test, the teacher sees "monitoring unavailable"
+                say('Face detection could not load — you can still start; this will be noted for your teacher.', 'text-amber-600', true, '#f59e0b');
+                return;
+            }
+            var mon = new ProctorEngine.Monitor({
+                video: cam,
+                onEvent: function () {},
+                onState: function (s, f) {
+                    if (s === 'ok' || s === 'away') say('Face detected — you\'re good to go', 'text-emerald-600', true, '#10b981');
+                    else if (s === 'multiple') say('More than one person is visible (' + (f && f.faces || 2) + '). Please be alone.', 'text-amber-600', false, '#f59e0b');
+                    else if (s === 'phone') say('Mobile phone detected — put it away, out of the camera view.', 'text-rose-600', false, '#fb7185');
+                    else if (s === 'gadget') say('Electronic device detected — please remove it from view.', 'text-amber-600', false, '#f59e0b');
+                    else if (s === 'no_face') say('No face detected — centre your face in the frame.', 'text-rose-600', false, '#fb7185');
+                }
+            });
+            mon.start();
+        })();
+        document.getElementById('startForm').addEventListener('submit', function () { ProctorEngine.stopCamera(stream); });
+    })();
+    </script>
+</body>
+</html>
